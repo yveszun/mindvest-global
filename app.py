@@ -44,9 +44,136 @@ else:
     st.warning('⚠️ NO BUNDLED WELLCOME DATA: Award-Level Explorer requires dataset. Upload official Wellcome grants spreadsheet or run import pipeline.')
 
 st.warning('SYNTHETIC: Funder Discovery, Behavioral Intelligence, Capital Gaps and Prospect Dossier use fictional data. No BehaviorGPT calls are made.')
-page = st.sidebar.radio('Explore', ['Verified Evidence', 'Award-Level Explorer', 'Mental Health Triage', 'Classification Validation', 'Overview', 'Funder Discovery', 'Behavioral Intelligence', 'Capital Gaps', 'Prospect Dossier', 'BehaviorGPT Readiness'])
+page = st.sidebar.radio('Explore', ['Prepare a donor brief', 'Verified Evidence', 'Award-Level Explorer', 'Mental Health Triage', 'Classification Validation', 'Overview', 'Funder Discovery', 'Behavioral Intelligence', 'Capital Gaps', 'Prospect Dossier', 'BehaviorGPT Readiness'])
 
-if page == 'Verified Evidence':
+if page == 'Prepare a donor brief':
+    st.header('Prepare a donor brief')
+    st.caption('Match your project to verified public precedents from Comic Relief, EMpower, and ICONIQ\'s Youth Mental Wellbeing Co-Lab')
+    st.info('✓ VERIFIED PRECEDENTS: All records sourced from official funder announcements and publications. Amounts and dates verified where publicly disclosed.')
+    
+    from donor_brief import generate_donor_brief, format_brief_as_text, VERIFIED_PRECEDENTS
+    
+    col1, col2 = st.columns([3, 1])
+    
+    with col1:
+        description = st.text_area(
+            'Project description',
+            height=100,
+            placeholder='Describe your project briefly (what you want to do, who you serve, what change you seek)...'
+        )
+    
+    with col2:
+        country = st.text_input('Country', 'Philippines')
+        
+        if st.button('Try an example', use_container_width=True):
+            description = "A Filipino youth-led organisation wants to pilot peer support for adolescents and advocate for its city to fund the programme long term."
+            country = "Philippines"
+            st.rerun()
+    
+    # Show verified precedents database
+    with st.expander('View verified precedents database'):
+        st.caption(f'{len(VERIFIED_PRECEDENTS)} verified public records available')
+        precedents_df = pd.DataFrame([
+            {
+                'Funder': p['funder'],
+                'Programme': p['programme'],
+                'Grantee': p['grantee'],
+                'Year': p['year'],
+                'Amount': f"{p['currency']} {p['amount']:,}" if p['amount'] else 'Not disclosed',
+                'Geography': ', '.join(p['geography'][:2]),
+                'Award Type': p['award_type'].title(),
+                'Source': p['source_url']
+            }
+            for p in VERIFIED_PRECEDENTS
+        ])
+        st.dataframe(precedents_df, hide_index=True, use_container_width=True)
+        st.caption('⚠️ Programme-level records confirm funder relationship but not individual award eligibility. Project-level awards are specific grants.')
+    
+    if description:
+        brief = generate_donor_brief(description, country)
+        
+        st.subheader('Donor Brief Results')
+        
+        col1, col2 = st.columns(2)
+        with col1:
+            st.metric('Funding needs identified', brief['total_needs'])
+        with col2:
+            st.metric('Needs with verified precedent', brief['needs_with_precedent'])
+        
+        # Display each need and its matches
+        for idx, result in enumerate(brief['needs'], 1):
+            need = result['need']
+            
+            st.markdown(f"### Need {idx}: {need['intervention'].title()}")
+            st.caption(f"Type: {need['need_type'].title()}")
+            
+            if result['has_precedent']:
+                st.success(f"✓ Found {len(result['matches'])} verified precedent(s)")
+                
+                for match_idx, match in enumerate(result['matches'], 1):
+                    prec = match['precedent']
+                    
+                    with st.container():
+                        st.markdown(f"**Precedent {match_idx}**: {prec['funder']} — {prec['programme']}")
+                        
+                        # Opening ask
+                        ask = f"Support {need['intervention']} for {', '.join(need['populations'])} in {country}"
+                        st.write(f"*Opening ask:* {ask}")
+                        
+                        # Named precedent and source
+                        st.write(f"**Named precedent:** {prec['grantee']} ({prec['year']})")
+                        if prec['amount']:
+                            st.write(f"**Amount:** {prec['currency']} {prec['amount']:,}")
+                        else:
+                            st.write(f"**Amount:** Not publicly disclosed")
+                        
+                        # What it supports
+                        st.write(f"**What this supports:** {match['explanation']}")
+                        
+                        # Route to funding
+                        route_status = "✓ Confirmed open" if prec['route_verified'] else "⚠️ Unverified"
+                        route_color = "green" if prec['route_verified'] else "orange"
+                        st.markdown(f"**Route to funding:** :{route_color}[{route_status}]")
+                        
+                        # Country fit
+                        country_in_geo = country in prec['geography']
+                        if country_in_geo:
+                            st.write(f"**Country fit:** ✓ {prec['funder']} has confirmed work in {country}")
+                        elif 'Global' in ' '.join(prec['geography']):
+                            st.write(f"**Country fit:** {prec['funder']} works globally; {country} eligibility to be confirmed")
+                        else:
+                            st.write(f"**Country fit:** Precedent from {prec['geography'][0]}; can inform {country} ask but does not establish eligibility")
+                        
+                        # Source link
+                        st.markdown(f"[View source]({prec['source_url']})")
+                        
+                        st.divider()
+            else:
+                st.warning(f"⚠️ No verified precedent found for {need['intervention']}")
+                st.write(f"This funding need requires further research. Consider:")
+                st.write("- Searching for similar projects in adjacent sectors")
+                st.write("- Contacting local funders about priorities")
+                st.write("- Connecting with peer organizations for referrals")
+        
+        # Plain text export
+        st.subheader('Export Brief')
+        text_brief = format_brief_as_text(brief)
+        st.download_button(
+            'Download as plain text',
+            data=text_brief,
+            file_name=f'donor_brief_{country.lower().replace(" ", "_")}.txt',
+            mime='text/plain',
+            use_container_width=True
+        )
+        
+        with st.expander('Preview plain text'):
+            st.code(text_brief, language=None)
+        
+        st.divider()
+        st.caption('**Methodology:** Transparent, deterministic matching on intervention type, population, topic, and geography. Advocacy precedents support policy/budget asks; they do not establish eligibility for direct service funding.')
+        st.caption('**Limitations:** Database contains curated verified records only. Many funders do not publish individual grant details. Absence of a precedent does not mean funding is unavailable.')
+
+elif page == 'Verified Evidence':
     st.header('Verified public financing evidence')
     st.success('This tab uses sourced published figures. Other tabs remain synthetic demonstrations.')
     verified = load('verified_observations')
