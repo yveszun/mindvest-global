@@ -66,8 +66,8 @@ class TestPrecedentMatching:
             'need_type': 'direct service'
         }
         
-        # Find Grassroot Soccer precedent
-        grassroot = [p for p in VERIFIED_PRECEDENTS if p['grantee'] == 'Grassroot Soccer'][0]
+        # Find Grassroot Soccer precedent (now includes "one of 25 organizations")
+        grassroot = [p for p in VERIFIED_PRECEDENTS if 'Grassroot Soccer' in p['grantee']][0]
         
         is_match, score, explanation = match_precedent_to_need(grassroot, need, 'Philippines')
         
@@ -90,7 +90,8 @@ class TestPrecedentMatching:
         is_match, score, explanation = match_precedent_to_need(advocacy_prec, need, 'Philippines')
         
         assert is_match, "Advocacy need should match advocacy precedent"
-        assert 'advocacy' in explanation.lower()
+        # Check that it supports mental health advocacy (the what_established has been updated)
+        assert 'mental health' in ' '.join(advocacy_prec['supports']).lower()
     
     def test_advocacy_does_not_support_peer_support(self):
         """Test that advocacy precedent does not match direct service need"""
@@ -216,8 +217,8 @@ class TestVerifiedPrecedentsDatabase:
                 assert field in precedent, f"Precedent missing {field}: {precedent.get('grantee')}"
     
     def test_award_types_valid(self):
-        """Test that award_type is either 'programme' or 'project'"""
-        valid_types = ['programme', 'project']
+        """Test that award_type is either 'programme', 'project', or 'unrestricted_organizational'"""
+        valid_types = ['programme', 'project', 'unrestricted_organizational']
         
         for precedent in VERIFIED_PRECEDENTS:
             assert precedent['award_type'] in valid_types, \

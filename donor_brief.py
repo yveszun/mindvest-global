@@ -41,14 +41,14 @@ VERIFIED_PRECEDENTS = [
         'interventions': ['advocacy', 'mental health advocacy'],
         'award_type': 'project',
         'route_verified': False,
-        'what_established': 'Juntanza Fund made grant to empower Afro-Colombian youth as mental health advocates',
+        'what_established': 'Juntanza Fund made grant to empower Afro-Colombian youth as mental health advocates (youth advocacy, not specifically municipal budget advocacy)',
         'source_url': 'https://www.comicrelief.org/press/eight-next-gen-changemakers-named-to-comic-relief-us-youth-advisory-council',
-        'supports': ['advocacy', 'youth advocacy', 'mental health advocacy']
+        'supports': ['mental health advocacy', 'youth advocacy']
     },
     {
         'funder': 'ICONIQ Impact',
         'programme': 'Youth Mental Wellbeing Co-Lab',
-        'grantee': 'Grassroot Soccer',
+        'grantee': 'Grassroot Soccer (one of 25 organizations)',
         'year': 2025,
         'amount': None,  # Exact amount not disclosed, described as "largest in org history"
         'currency': 'USD',
@@ -56,28 +56,12 @@ VERIFIED_PRECEDENTS = [
         'populations': ['adolescent', 'youth', 'young people'],
         'topics': ['mental health', 'wellbeing', 'anxiety', 'depression'],
         'interventions': ['peer support', 'mental health programming', 'resilience'],
-        'award_type': 'project',
+        'award_type': 'unrestricted_organizational',  # 5-year unrestricted grant, one of 25
         'route_verified': False,  # First cohort closed
-        'what_established': 'ICONIQ Co-Lab selected Grassroot Soccer for youth mental health work including peer support and resilience programming in Africa',
+        'what_established': 'ICONIQ Co-Lab awarded Grassroot Soccer unrestricted 5-year funding (one of 25 grantees in $112M collaborative fund) for peer support and resilience programming in Africa',
         'source_url': 'https://grassrootsoccer.org/articles/grassroot-soccer-receives-largest-grant-in-organizational-history-through-the-iconiq-impact-youth-mental-wellbeing-co-lab/',
+        'context_url': 'https://www.enlightfoundation.org/post/enlight-foundation-is-proud-to-support-iconiq-impact-s-new-youth-mental-wellbeing-co-lab',
         'supports': ['peer support', 'youth mental health', 'resilience']
-    },
-    {
-        'funder': 'ICONIQ Impact',
-        'programme': 'Youth Mental Wellbeing Co-Lab',
-        'grantee': '25 organizations (collaborative fund)',
-        'year': 2025,
-        'amount': 112_000_000,  # Initial funding, targeting $200M
-        'currency': 'USD',
-        'geography': ['Global', 'Global South priority'],
-        'populations': ['youth', 'young people', 'adolescent'],
-        'topics': ['mental health', 'wellbeing', 'anxiety', 'depression'],
-        'interventions': ['mental health programming', 'peer support', 'resilience'],
-        'award_type': 'programme',
-        'route_verified': False,  # First cohort closed
-        'what_established': 'ICONIQ launched $112M collaborative fund supporting 25 organizations addressing youth anxiety and depression globally, with Global South priority',
-        'source_url': 'https://www.enlightfoundation.org/post/enlight-foundation-is-proud-to-support-iconiq-impact-s-new-youth-mental-wellbeing-co-lab',
-        'supports': ['youth mental health', 'peer support', 'anxiety', 'depression']
     },
     {
         'funder': 'EMpower',
@@ -107,6 +91,15 @@ def extract_project_needs(description: str, country: str) -> List[Dict]:
     """
     description_lower = description.lower()
     needs = []
+    
+    # Research/evaluation patterns
+    if any(term in description_lower for term in ['research', 'evaluation', 'evaluate', 'study', 'evidence']):
+        needs.append({
+            'intervention': 'research and evaluation',
+            'populations': ['youth', 'adolescent'],
+            'topics': ['mental health', 'research', 'evaluation'],
+            'need_type': 'research'
+        })
     
     # Peer support patterns
     if any(term in description_lower for term in ['peer support', 'peer-to-peer', 'peer program']):
@@ -139,7 +132,7 @@ def extract_project_needs(description: str, country: str) -> List[Dict]:
     # Pilot/programme patterns
     if any(term in description_lower for term in ['pilot', 'programme', 'program', 'service']):
         # Only add if not already covered
-        if not any(n['intervention'] in ['peer support', 'mental health programming'] for n in needs):
+        if not any(n['intervention'] in ['peer support', 'mental health programming', 'research and evaluation'] for n in needs):
             needs.append({
                 'intervention': 'mental health programming',
                 'populations': ['youth', 'adolescent'],
@@ -254,6 +247,11 @@ def generate_donor_brief(description: str, country: str, include_wellcome: bool 
                     'need': need
                 })
         
+        # For research/evaluation needs, try to find Wellcome records
+        if include_wellcome and need['intervention'] == 'research and evaluation':
+            wellcome_matches = search_wellcome_records(description, country, limit=3)
+            matches.extend(wellcome_matches)
+        
         # Sort by score and take top 3
         matches.sort(key=lambda x: x['score'], reverse=True)
         top_matches = matches[:3]
@@ -278,6 +276,92 @@ def generate_donor_brief(description: str, country: str, include_wellcome: bool 
         'total_needs': len(needs),
         'needs_with_precedent': sum(1 for r in results if r['has_precedent'])
     }
+
+
+def search_wellcome_records(description: str, country: str, limit: int = 3) -> List[Dict]:
+    """
+    Search Wellcome award records for research/evaluation precedents.
+    
+    Args:
+        description: Project description
+        country: Project country
+        limit: Maximum number of records to return
+        
+    Returns:
+        List of matches in same format as other precedents
+    """
+    try:
+        from pathlib import Path
+        import csv
+        
+        data_root = Path(__file__).parent / 'data'
+        wellcome_file = data_root / 'wellcome_full_analytical.csv'
+        
+        if not wellcome_file.exists():
+            return []
+        
+        matches = []
+        
+        # Search for mental health research records
+        with open(wellcome_file, 'r', encoding='utf-8') as f:
+            reader = csv.DictReader(f)
+            
+            for row in reader:
+                title = row.get('title', '').lower()
+                desc = row.get('description', '').lower()
+                
+                # Look for mental health research keywords
+                mental_health_keywords = ['mental health', 'depression', 'anxiety', 'psychosocial', 'wellbeing', 'well-being']
+                research_keywords = ['research', 'study', 'trial', 'evaluation', 'evidence']
+                
+                has_mh = any(kw in title or kw in desc for kw in mental_health_keywords)
+                has_research = any(kw in title or kw in desc for kw in research_keywords)
+                
+                if has_mh and has_research:
+                    # Create precedent format
+                    amount = float(row.get('amount_gbp', 0) or 0)
+                    
+                    precedent = {
+                        'funder': 'Wellcome',
+                        'programme': 'Research grants',
+                        'grantee': row.get('recipient', 'Unknown'),
+                        'year': int(row.get('award_date', '2020')[:4]) if row.get('award_date') else 2020,
+                        'amount': amount if amount > 0 else None,
+                        'currency': 'GBP',
+                        'geography': ['Global'],
+                        'populations': ['general'],
+                        'topics': ['mental health', 'research'],
+                        'interventions': ['research'],
+                        'award_type': 'project',
+                        'route_verified': False,
+                        'what_established': f"Wellcome awarded research grant: {row.get('title', 'Research project')[:100]}",
+                        'source_url': row.get('source_url', 'https://wellcome.org/grant-funding'),
+                        'supports': ['mental health research', 'evaluation']
+                    }
+                    
+                    # Score based on relevance
+                    score = 0.5  # Base score for research match
+                    
+                    # Additional points for youth/adolescent keywords
+                    youth_keywords = ['youth', 'adolescent', 'young people', 'children']
+                    if any(kw in title or kw in desc for kw in youth_keywords):
+                        score += 0.2
+                    
+                    matches.append({
+                        'precedent': precedent,
+                        'score': score,
+                        'explanation': f"Wellcome mental health research grant ({precedent['year']})",
+                        'need': {'intervention': 'research and evaluation'}
+                    })
+                    
+                    if len(matches) >= limit:
+                        break
+        
+        return matches
+        
+    except Exception as e:
+        # If Wellcome search fails, return empty list
+        return []
 
 
 def format_brief_as_text(brief: Dict) -> str:
