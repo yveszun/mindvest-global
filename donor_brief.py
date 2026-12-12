@@ -481,7 +481,6 @@ def format_brief_as_text(brief: Dict) -> str:
     lines.append(f"Country: {brief['country']}")
     lines.append("")
     lines.append(f"Funding Needs Identified: {brief['total_needs']}")
-    lines.append(f"Needs with Verified Precedent: {brief['needs_with_precedent']}")
     lines.append("")
     
     for idx, result in enumerate(brief['needs'], 1):
@@ -492,31 +491,97 @@ def format_brief_as_text(brief: Dict) -> str:
         lines.append("")
         
         if result['has_precedent']:
-            for match_idx, match in enumerate(result['matches'], 1):
-                prec = match['precedent']
-                lines.append(f"  Precedent {match_idx}:")
-                lines.append(f"  Funder: {prec['funder']}")
-                lines.append(f"  Programme: {prec['programme']}")
-                lines.append(f"  Grantee: {prec['grantee']}")
-                lines.append(f"  Year: {prec['year']}")
+            # Separate into recommendations and related funding
+            recommendations = []
+            related_funding = []
+            
+            for match in result['matches']:
+                explanation = match['explanation'].lower()
+                is_recommendation = False
                 
-                if prec['amount']:
-                    amount_str = f"{prec['currency']} {prec['amount']:,}"
+                if need['intervention'] == 'peer support':
+                    if 'explicitly supports peer support' in explanation:
+                        is_recommendation = True
+                elif need['intervention'] == 'advocacy':
+                    if 'city' in brief['description'].lower() or 'municipal' in brief['description'].lower():
+                        if 'municipal' in explanation or 'city budget' in explanation:
+                            is_recommendation = True
+                    else:
+                        if 'supports advocacy' in explanation or 'related to advocacy' in explanation:
+                            is_recommendation = True
+                elif need['intervention'] == 'research and evaluation':
+                    if match['score'] >= 0.9:
+                        is_recommendation = True
                 else:
-                    amount_str = "Amount not publicly disclosed"
-                lines.append(f"  Amount: {amount_str}")
+                    if match['score'] > 0.5:
+                        is_recommendation = True
                 
-                lines.append(f"  What This Establishes: {prec['what_established']}")
-                lines.append(f"  What It Supports: {match['explanation']}")
-                
-                route_status = "Open" if prec['route_verified'] else "Unverified"
-                lines.append(f"  Route to Funding: {route_status}")
-                
-                lines.append(f"  Source: {prec['source_url']}")
+                if is_recommendation:
+                    recommendations.append(match)
+                else:
+                    related_funding.append(match)
+            
+            # Show recommendations
+            if recommendations:
+                lines.append(f"VERIFIED PRECEDENTS: {len(recommendations)}")
                 lines.append("")
+                
+                for match_idx, match in enumerate(recommendations, 1):
+                    prec = match['precedent']
+                    lines.append(f"  Precedent {match_idx}:")
+                    lines.append(f"  Funder: {prec['funder']}")
+                    lines.append(f"  Programme: {prec['programme']}")
+                    
+                    # Special handling for Grassroot Soccer
+                    if 'Grassroot Soccer' in prec['grantee']:
+                        lines.append(f"  Grantee: {prec['grantee']}")
+                        lines.append(f"  Award Type: Unrestricted 5-year funding to organization")
+                        lines.append(f"  Organization's Work: Runs peer support programs including MindSKILLZ")
+                        lines.append(f"  Note: Award does not fund MindSKILLZ specifically")
+                    else:
+                        lines.append(f"  Grantee: {prec['grantee']}")
+                    
+                    lines.append(f"  Year: {prec['year']}")
+                    
+                    if prec['amount']:
+                        amount_str = f"{prec['currency']} {prec['amount']:,}"
+                    else:
+                        amount_str = "Amount not publicly disclosed"
+                    lines.append(f"  Amount: {amount_str}")
+                    
+                    lines.append(f"  What This Establishes: {prec['what_established']}")
+                    lines.append(f"  What It Supports: {match['explanation']}")
+                    
+                    route_status = "Open" if prec['route_verified'] else "Unverified"
+                    lines.append(f"  Route to Funding: {route_status}")
+                    
+                    lines.append(f"  Source: {prec['source_url']}")
+                    lines.append("")
+            else:
+                lines.append("VERIFIED PRECEDENTS: None found for this specific ask")
+                lines.append("")
+                
+                # Special note for municipal budget
+                if need['intervention'] == 'advocacy' and ('city' in brief['description'].lower() or 'municipal' in brief['description'].lower()):
+                    lines.append("  Municipal budget advocacy: No verified precedent in the")
+                    lines.append("  portfolios reviewed (Comic Relief, EMpower, ICONIQ, Wellcome).")
+                    lines.append("")
+            
+            # Show related funding
+            if related_funding:
+                lines.append(f"RELATED FUNDING (context only, not direct support): {len(related_funding)}")
+                lines.append("")
+                
+                for match_idx, match in enumerate(related_funding, 1):
+                    prec = match['precedent']
+                    lines.append(f"  Related {match_idx}: {prec['funder']} - {prec['grantee']} ({prec['year']})")
+                    lines.append(f"    {match['explanation']}")
+                    lines.append(f"    Source: {prec['source_url']}")
+                    lines.append("")
         else:
             lines.append(f"  ⚠️  No verified precedent found for {need['intervention']}")
-            lines.append(f"  This funding need requires further research.")
+            if need['intervention'] == 'advocacy' and ('city' in brief['description'].lower() or 'municipal' in brief['description'].lower()):
+                lines.append(f"  Municipal budget advocacy: No verified precedent in portfolios reviewed.")
             lines.append("")
     
     lines.append("=" * 70)
@@ -525,6 +590,7 @@ def format_brief_as_text(brief: Dict) -> str:
     lines.append("- Precedents from other countries can inform asks without establishing")
     lines.append("  eligibility in your country")
     lines.append("- Contact funders directly to verify current funding opportunities")
+    lines.append("- 'Related funding' provides context but does not directly support the ask")
     lines.append("=" * 70)
     
     return '\n'.join(lines)

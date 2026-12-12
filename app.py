@@ -108,49 +108,121 @@ if page == 'Prepare a donor brief':
             st.caption(f"Type: {need['need_type'].title()}")
             
             if result['has_precedent']:
-                st.success(f"✓ Found {len(result['matches'])} verified precedent(s)")
+                # Separate matches into recommendations vs related funding
+                recommendations = []
+                related_funding = []
                 
-                for match_idx, match in enumerate(result['matches'], 1):
-                    prec = match['precedent']
+                for match in result['matches']:
+                    # Check if this is a strong enough match to be a recommendation
+                    # Score > 0.5 and explicitly supports the intervention = recommendation
+                    # Otherwise = related funding (context only)
+                    explanation = match['explanation'].lower()
                     
-                    with st.container():
-                        st.markdown(f"**Precedent {match_idx}**: {prec['funder']} — {prec['programme']}")
-                        
-                        # Opening ask
-                        ask = f"Support {need['intervention']} for {', '.join(need['populations'])} in {country}"
-                        st.write(f"*Opening ask:* {ask}")
-                        
-                        # Named precedent and source
-                        st.write(f"**Named precedent:** {prec['grantee']} ({prec['year']})")
-                        if prec['amount']:
-                            st.write(f"**Amount:** {prec['currency']} {prec['amount']:,}")
+                    is_recommendation = False
+                    if need['intervention'] == 'peer support':
+                        # For peer support: only "explicitly supports peer support" is a recommendation
+                        if 'explicitly supports peer support' in explanation:
+                            is_recommendation = True
+                    elif need['intervention'] == 'advocacy':
+                        # For advocacy: check if it's specifically the kind requested
+                        # Municipal budget advocacy needs specific evidence
+                        if 'city' in brief['description'].lower() or 'municipal' in brief['description'].lower():
+                            # Municipal budget advocacy - very strict
+                            if 'municipal' in explanation or 'city budget' in explanation or 'local government funding' in explanation:
+                                is_recommendation = True
+                            # Otherwise it's related but not a direct recommendation
                         else:
-                            st.write(f"**Amount:** Not publicly disclosed")
+                            # General advocacy
+                            if 'supports advocacy' in explanation or 'related to advocacy' in explanation:
+                                is_recommendation = True
+                    elif need['intervention'] == 'research and evaluation':
+                        # For research: score and relevance matter
+                        if match['score'] >= 0.9:  # High relevance
+                            is_recommendation = True
+                    else:
+                        # For other needs: score > 0.5 = recommendation
+                        if match['score'] > 0.5:
+                            is_recommendation = True
+                    
+                    if is_recommendation:
+                        recommendations.append(match)
+                    else:
+                        related_funding.append(match)
+                
+                # Show recommendations
+                if recommendations:
+                    st.success(f"✓ {len(recommendations)} verified precedent(s) that support this ask")
+                    
+                    for match_idx, match in enumerate(recommendations, 1):
+                        prec = match['precedent']
                         
-                        # What it supports
-                        st.write(f"**What this supports:** {match['explanation']}")
+                        with st.container():
+                            st.markdown(f"**Precedent {match_idx}**: {prec['funder']} — {prec['programme']}")
+                            
+                            # Opening ask
+                            ask = f"Support {need['intervention']} for {', '.join(need['populations'])} in {country}"
+                            st.write(f"*Opening ask:* {ask}")
+                            
+                            # Named precedent and source
+                            # Special handling for Grassroot Soccer
+                            if 'Grassroot Soccer' in prec['grantee']:
+                                st.write(f"**Named precedent:** {prec['grantee']} ({prec['year']})")
+                                st.write(f"**Award details:** Unrestricted 5-year funding to organization (one of 25 grantees in $112M Co-Lab)")
+                                st.write(f"**Organization's work:** Grassroot Soccer runs peer support programs including MindSKILLZ")
+                                st.info("Note: This is unrestricted funding to an organization that runs peer support work. The award does not fund MindSKILLZ specifically.")
+                            else:
+                                st.write(f"**Named precedent:** {prec['grantee']} ({prec['year']})")
+                            
+                            if prec['amount']:
+                                st.write(f"**Amount:** {prec['currency']} {prec['amount']:,}")
+                            else:
+                                st.write(f"**Amount:** Not publicly disclosed")
+                            
+                            # What it supports
+                            st.write(f"**What this supports:** {match['explanation']}")
+                            
+                            # Route to funding
+                            route_status = "✓ Confirmed open" if prec['route_verified'] else "⚠️ Unverified"
+                            route_color = "green" if prec['route_verified'] else "orange"
+                            st.markdown(f"**Route to funding:** :{route_color}[{route_status}]")
+                            
+                            # Country fit
+                            country_in_geo = country in prec['geography']
+                            if country_in_geo:
+                                st.write(f"**Country fit:** ✓ {prec['funder']} has confirmed work in {country}")
+                            elif 'Global' in ' '.join(prec['geography']):
+                                st.write(f"**Country fit:** {prec['funder']} works globally; {country} eligibility to be confirmed")
+                            else:
+                                st.write(f"**Country fit:** Precedent from {prec['geography'][0]}; can inform {country} ask but does not establish eligibility")
+                            
+                            # Source link
+                            st.markdown(f"[View source]({prec['source_url']})")
+                            
+                            st.divider()
+                else:
+                    st.warning(f"⚠️ No verified precedent found for this specific ask")
+                
+                # Show related funding separately
+                if related_funding:
+                    with st.expander(f"Related funding ({len(related_funding)} record(s)) - context only"):
+                        st.caption("These awards provide context but do not directly support this specific ask.")
                         
-                        # Route to funding
-                        route_status = "✓ Confirmed open" if prec['route_verified'] else "⚠️ Unverified"
-                        route_color = "green" if prec['route_verified'] else "orange"
-                        st.markdown(f"**Route to funding:** :{route_color}[{route_status}]")
-                        
-                        # Country fit
-                        country_in_geo = country in prec['geography']
-                        if country_in_geo:
-                            st.write(f"**Country fit:** ✓ {prec['funder']} has confirmed work in {country}")
-                        elif 'Global' in ' '.join(prec['geography']):
-                            st.write(f"**Country fit:** {prec['funder']} works globally; {country} eligibility to be confirmed")
-                        else:
-                            st.write(f"**Country fit:** Precedent from {prec['geography'][0]}; can inform {country} ask but does not establish eligibility")
-                        
-                        # Source link
-                        st.markdown(f"[View source]({prec['source_url']})")
-                        
-                        st.divider()
+                        for match_idx, match in enumerate(related_funding, 1):
+                            prec = match['precedent']
+                            st.write(f"**{match_idx}. {prec['funder']} — {prec['grantee']}** ({prec['year']})")
+                            st.write(f"   {match['explanation']}")
+                            st.write(f"   [Source]({prec['source_url']})")
+                            st.write("")
             else:
                 st.warning(f"⚠️ No verified precedent found for {need['intervention']}")
-                st.write(f"This funding need requires further research. Consider:")
+                
+                # Special message for municipal budget advocacy
+                if need['intervention'] == 'advocacy' and ('city' in brief['description'].lower() or 'municipal' in brief['description'].lower()):
+                    st.error("**Municipal budget advocacy:** No verified precedent found in the portfolios reviewed (Comic Relief, EMpower, ICONIQ, Wellcome).")
+                    st.write("Consider:")
+                else:
+                    st.write("Consider:")
+                
                 st.write("- Searching for similar projects in adjacent sectors")
                 st.write("- Contacting local funders about priorities")
                 st.write("- Connecting with peer organizations for referrals")
