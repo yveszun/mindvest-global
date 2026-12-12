@@ -420,45 +420,76 @@ def search_wellcome_records(description: str, country: str, limit: int = 3) -> L
                     continue
                 
                 # Must match at least one aspect of the proposed work
+                # AND establish what intervention was evaluated
                 relevance_score = 0
                 matching_aspects = []
+                is_direct_support = False  # Only true if record establishes evaluated intervention
                 
-                # Check intervention match
+                # For peer support evaluation: require explicit peer support intervention evidence
                 if 'peer support' in proposed_work:
                     # Must have "peer support" or "peer-led" or similar, not just "peer-reviewed" or "peers"
-                    peer_terms = ['peer support', 'peer-led', 'peer-based', 'peer counseling', 'peer counselling']
+                    peer_terms = ['peer support', 'peer-led', 'peer-based', 'peer counseling', 'peer counselling', 'peer mentoring']
                     has_peer_intervention = any(term in combined for term in peer_terms)
                     
-                    # Exclude if only "peer-reviewed" or "peers" (comparison)
                     if has_peer_intervention:
-                        relevance_score += 0.5
-                        matching_aspects.append('peer support intervention')
-                    elif 'peer' in combined:
-                        # Check context - if only in "peer-reviewed" or "peers" context, skip
-                        peer_contexts = combined.split('peer')
-                        is_methodology = any('review' in ctx[:20] or 'review' in ctx[-20:] for ctx in peer_contexts[1:])
-                        if not is_methodology:
-                            # Might be relevant peer work
+                        relevance_score += 0.6
+                        matching_aspects.append('peer support intervention evaluation')
+                        is_direct_support = True  # Establishes what was evaluated
+                    # Otherwise, don't match - general youth mental health isn't enough
+                
+                # For general intervention evaluation: require clear intervention description
+                if 'intervention evaluation' in proposed_work:
+                    # Look for specific intervention types being evaluated
+                    specific_interventions = [
+                        'cognitive behavio', 'cbt', 'psychotherapy', 'counseling', 'counselling',
+                        'peer support', 'peer-led', 'peer-based',
+                        'group therapy', 'family therapy',
+                        'psychosocial intervention', 'mental health intervention',
+                        'prevention program', 'training program',
+                        'community intervention', 'school-based intervention'
+                    ]
+                    
+                    has_specific_intervention = any(term in combined for term in specific_interventions)
+                    
+                    if has_specific_intervention:
+                        relevance_score += 0.4
+                        matching_aspects.append('intervention evaluation (intervention type specified)')
+                        is_direct_support = True  # Establishes what was evaluated
+                    else:
+                        # Has "intervention" but doesn't specify what - context only
+                        if 'intervention' in combined or 'programme' in combined:
                             relevance_score += 0.2
-                            matching_aspects.append('possible peer-related work')
+                            matching_aspects.append('evaluation study (intervention type not specified)')
+                            is_direct_support = False  # Doesn't establish what was evaluated
                 
-                if 'intervention evaluation' in proposed_work or 'community care' in proposed_work:
-                    intervention_terms = ['intervention', 'programme', 'delivery', 'community', 'community-based']
-                    if any(term in combined for term in intervention_terms):
+                # For community care: require community-based delivery evidence
+                if 'community care' in proposed_work:
+                    community_terms = ['community-based', 'community health worker', 'community delivery', 'primary care']
+                    if any(term in combined for term in community_terms):
                         relevance_score += 0.3
-                        matching_aspects.append('intervention/programme evaluation')
+                        matching_aspects.append('community-based care')
+                        # Only direct support if intervention type also specified
+                        if is_direct_support:
+                            pass  # Keep existing classification
+                        else:
+                            is_direct_support = False  # Context only
                 
-                if 'access to care' in proposed_work:
-                    access_terms = ['access', 'service', 'care delivery', 'treatment']
-                    if any(term in combined for term in access_terms):
-                        relevance_score += 0.3
-                        matching_aspects.append('access to care')
-                
+                # Youth/adolescent population
                 if 'youth mental health' in proposed_work:
                     youth_terms = ['youth', 'adolescent', 'young people', 'children', 'child', 'teen']
                     if any(term in combined for term in youth_terms):
-                        relevance_score += 0.4
+                        relevance_score += 0.3
                         matching_aspects.append('youth/adolescent population')
+                        # Population match alone doesn't make it direct support
+                
+                # Exclude specific conditions that don't match
+                # Maternal/postnatal depression (unless also about youth)
+                is_maternal_only = any(term in combined for term in ['maternal', 'postnatal', 'postpartum', 'mothers', 'infants']) and \
+                                  not any(term in combined for term in ['youth', 'adolescent', 'young people', 'teen'])
+                
+                # Psychosis/schizophrenia (unless specifically requested)
+                is_psychosis_only = any(term in combined for term in ['psychosis', 'schizophrenia', 'bipolar']) and \
+                                   not any(term in proposed_work for term in ['psychosis', 'schizophrenia'])
                 
                 # Exclude HIV-only studies unless they're about mental health interventions
                 exclude_hiv = 'hiv' in combined and not any(term in combined for term in ['mental health intervention', 'psychosocial support', 'depression', 'anxiety'])
@@ -467,8 +498,15 @@ def search_wellcome_records(description: str, country: str, limit: int = 3) -> L
                 exclude_terms = ['synaptic', 'synapse', 'neurobiological', 'neurobiology', 'cellular', 'molecular']
                 is_basic_science = any(term in combined for term in exclude_terms)
                 
-                # Only include if relevance score is high enough and not basic science or HIV-only
-                if relevance_score >= 0.5 and not is_basic_science and not exclude_hiv and matching_aspects:
+                # Decide classification based on what the record establishes
+                classification = 'related_context'  # Default
+                if is_direct_support:
+                    classification = 'direct_support'  # Record establishes what intervention was evaluated
+                elif relevance_score >= 0.3 and matching_aspects:
+                    classification = 'related_context'  # Provides context but doesn't establish intervention
+                
+                # Only include if relevance score is high enough and not excluded
+                if relevance_score >= 0.3 and not is_basic_science and not exclude_hiv and not is_maternal_only and not is_psychosis_only and matching_aspects:
                     amount = float(row.get('amount_gbp', 0) or 0)
                     grant_id = row.get('grant_id', '')
                     
@@ -503,7 +541,7 @@ def search_wellcome_records(description: str, country: str, limit: int = 3) -> L
                         'precedent': precedent,
                         'score': 0.5 + relevance_score,
                         'explanation': f"Wellcome evaluation study: {', '.join(matching_aspects)}",
-                        'classification': 'direct_support',  # Wellcome records matched to research needs
+                        'classification': classification,  # Set based on whether intervention is established
                         'need': {'intervention': 'research and evaluation'}
                     })
                     
