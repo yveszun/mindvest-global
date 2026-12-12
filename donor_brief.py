@@ -96,6 +96,7 @@ def extract_project_needs(description: str, country: str) -> List[Dict]:
     if any(term in description_lower for term in ['research', 'evaluation', 'evaluate', 'study', 'evidence']):
         needs.append({
             'intervention': 'research and evaluation',
+            'intervention_details': description_lower,
             'populations': ['youth', 'adolescent'],
             'topics': ['mental health', 'research', 'evaluation'],
             'need_type': 'research'
@@ -105,6 +106,7 @@ def extract_project_needs(description: str, country: str) -> List[Dict]:
     if any(term in description_lower for term in ['peer support', 'peer-to-peer', 'peer program']):
         needs.append({
             'intervention': 'peer support',
+            'intervention_details': description_lower,
             'populations': ['youth', 'adolescent'],
             'topics': ['mental health'],
             'need_type': 'direct service'
@@ -112,8 +114,11 @@ def extract_project_needs(description: str, country: str) -> List[Dict]:
     
     # Advocacy patterns
     if any(term in description_lower for term in ['advocate', 'advocacy', 'campaign', 'policy']):
+        # Determine specific advocacy type
+        intervention_details = description_lower
         needs.append({
             'intervention': 'advocacy',
+            'intervention_details': intervention_details,
             'populations': ['youth', 'adolescent'],
             'topics': ['mental health', 'policy', 'funding'],
             'need_type': 'advocacy'
@@ -124,6 +129,7 @@ def extract_project_needs(description: str, country: str) -> List[Dict]:
         if not any(n['intervention'] == 'advocacy' for n in needs):
             needs.append({
                 'intervention': 'advocacy',
+                'intervention_details': description_lower,
                 'populations': ['youth', 'adolescent'],
                 'topics': ['policy', 'budget', 'funding'],
                 'need_type': 'advocacy'
@@ -135,6 +141,7 @@ def extract_project_needs(description: str, country: str) -> List[Dict]:
         if not any(n['intervention'] in ['peer support', 'mental health programming', 'research and evaluation'] for n in needs):
             needs.append({
                 'intervention': 'mental health programming',
+                'intervention_details': description_lower,
                 'populations': ['youth', 'adolescent'],
                 'topics': ['mental health'],
                 'need_type': 'direct service'
@@ -144,6 +151,7 @@ def extract_project_needs(description: str, country: str) -> List[Dict]:
     if not needs:
         needs.append({
             'intervention': 'mental health support',
+            'intervention_details': description_lower,
             'populations': ['youth'],
             'topics': ['mental health'],
             'need_type': 'general'
@@ -152,7 +160,7 @@ def extract_project_needs(description: str, country: str) -> List[Dict]:
     return needs
 
 
-def match_precedent_to_need(precedent: Dict, need: Dict, country: str) -> Tuple[bool, float, str]:
+def match_precedent_to_need(precedent: Dict, need: Dict, country: str) -> Tuple[bool, float, str, str]:
     """
     Determine if a precedent supports a specific need.
     
@@ -161,11 +169,17 @@ def match_precedent_to_need(precedent: Dict, need: Dict, country: str) -> Tuple[
     establishes that connection.
     
     Returns:
-        (matches, score, explanation)
+        (matches, score, explanation, classification)
+        
+    Classification values:
+        - 'direct_support': Directly supports this specific intervention
+        - 'organizational_precedent': Unrestricted organizational funding that includes this work
+        - 'related_context': Related work that provides context but not direct support
     """
     matches = False
     score = 0.0
     reasons = []
+    classification = 'related_context'  # Default
     
     # Check intervention match
     need_intervention = need['intervention']
@@ -177,23 +191,53 @@ def match_precedent_to_need(precedent: Dict, need: Dict, country: str) -> Tuple[
             matches = True
             score += 0.6
             reasons.append("explicitly supports peer support")
+            # Check if unrestricted organizational or direct project
+            if precedent.get('award_type') == 'unrestricted_organizational':
+                classification = 'organizational_precedent'
+            else:
+                classification = 'direct_support'
         elif any('peer' in s for s in precedent['supports']):
             matches = True
             score += 0.5
             reasons.append("supports peer-based intervention")
+            classification = 'direct_support'
         # General mental health programming can provide context but not direct support
         elif 'youth mental health' in precedent['supports'] or 'mental health support' in precedent['supports']:
             matches = True
             score += 0.2  # Lower score - context only
             reasons.append("general youth mental health (context, not specific to peer support)")
+            classification = 'related_context'
+    elif need_intervention == 'advocacy':
+        # Check for specific advocacy type
+        if 'advocacy' in precedent['supports'] or any('advocacy' in s for s in precedent['supports']):
+            matches = True
+            score += 0.5
+            reasons.append(f"supports {need_intervention}")
+            # Check if municipal/city budget specifically
+            if any(word in need.get('intervention_details', '').lower() for word in ['municipal', 'city', 'budget', 'government funding']):
+                # Only classify as direct support if precedent mentions municipal/city budget
+                if any(word in ' '.join(precedent['supports']).lower() for word in ['municipal', 'city budget', 'government funding']):
+                    classification = 'direct_support'
+                else:
+                    classification = 'related_context'
+                    reasons.append("(youth advocacy, not municipal budget)")
+            else:
+                classification = 'direct_support'
+        elif any(word in ' '.join(precedent['supports']) for word in ['policy', 'campaign']):
+            matches = True
+            score += 0.3
+            reasons.append(f"related to {need_intervention}")
+            classification = 'related_context'
     elif need_intervention in precedent['supports']:
         matches = True
         score += 0.5
         reasons.append(f"supports {need_intervention}")
+        classification = 'direct_support'
     elif any(word in ' '.join(precedent['supports']) for word in need_intervention.split()):
         matches = True
         score += 0.3
         reasons.append(f"related to {need_intervention}")
+        classification = 'related_context'
     
     # Check topic overlap
     topic_overlap = set(need['topics']) & set(precedent['topics'])
@@ -226,10 +270,10 @@ def match_precedent_to_need(precedent: Dict, need: Dict, country: str) -> Tuple[
         geo_note = f"Precedent from {precedent['geography'][0]}, not {country}"
         score += 0.03
     
-    # Label unrestricted grants clearly
+    # Add note for unrestricted grants
     if precedent.get('award_type') == 'unrestricted_organizational':
         if not geo_note:
-            geo_note = "Unrestricted organizational grant (grantee's work, not award-specific)"
+            geo_note = "Unrestricted organizational grant"
         else:
             geo_note += ". Unrestricted organizational grant"
     
@@ -237,7 +281,7 @@ def match_precedent_to_need(precedent: Dict, need: Dict, country: str) -> Tuple[
     if geo_note:
         explanation = f"{explanation}. {geo_note}" if explanation else geo_note
     
-    return (matches and score > 0.3, score, explanation)
+    return (matches and score > 0.3, score, explanation, classification)
 
 
 def generate_donor_brief(description: str, country: str, include_wellcome: bool = True) -> Dict:
@@ -262,13 +306,14 @@ def generate_donor_brief(description: str, country: str, include_wellcome: bool 
         matches = []
         
         for precedent in VERIFIED_PRECEDENTS:
-            is_match, score, explanation = match_precedent_to_need(precedent, need, country)
+            is_match, score, explanation, classification = match_precedent_to_need(precedent, need, country)
             
             if is_match:
                 matches.append({
                     'precedent': precedent,
                     'score': score,
                     'explanation': explanation,
+                    'classification': classification,
                     'need': need
                 })
         
@@ -458,6 +503,7 @@ def search_wellcome_records(description: str, country: str, limit: int = 3) -> L
                         'precedent': precedent,
                         'score': 0.5 + relevance_score,
                         'explanation': f"Wellcome evaluation study: {', '.join(matching_aspects)}",
+                        'classification': 'direct_support',  # Wellcome records matched to research needs
                         'need': {'intervention': 'research and evaluation'}
                     })
                     
@@ -491,32 +537,14 @@ def format_brief_as_text(brief: Dict) -> str:
         lines.append("")
         
         if result['has_precedent']:
-            # Separate into recommendations and related funding
+            # Separate into recommendations and related funding using explicit classification
             recommendations = []
             related_funding = []
             
             for match in result['matches']:
-                explanation = match['explanation'].lower()
-                is_recommendation = False
+                classification = match.get('classification', 'related_context')
                 
-                if need['intervention'] == 'peer support':
-                    if 'explicitly supports peer support' in explanation:
-                        is_recommendation = True
-                elif need['intervention'] == 'advocacy':
-                    if 'city' in brief['description'].lower() or 'municipal' in brief['description'].lower():
-                        if 'municipal' in explanation or 'city budget' in explanation:
-                            is_recommendation = True
-                    else:
-                        if 'supports advocacy' in explanation or 'related to advocacy' in explanation:
-                            is_recommendation = True
-                elif need['intervention'] == 'research and evaluation':
-                    if match['score'] >= 0.9:
-                        is_recommendation = True
-                else:
-                    if match['score'] > 0.5:
-                        is_recommendation = True
-                
-                if is_recommendation:
+                if classification in ['direct_support', 'organizational_precedent']:
                     recommendations.append(match)
                 else:
                     related_funding.append(match)

@@ -113,38 +113,10 @@ if page == 'Prepare a donor brief':
                 related_funding = []
                 
                 for match in result['matches']:
-                    # Check if this is a strong enough match to be a recommendation
-                    # Score > 0.5 and explicitly supports the intervention = recommendation
-                    # Otherwise = related funding (context only)
-                    explanation = match['explanation'].lower()
+                    # Use explicit classification from matching logic
+                    classification = match.get('classification', 'related_context')
                     
-                    is_recommendation = False
-                    if need['intervention'] == 'peer support':
-                        # For peer support: only "explicitly supports peer support" is a recommendation
-                        if 'explicitly supports peer support' in explanation:
-                            is_recommendation = True
-                    elif need['intervention'] == 'advocacy':
-                        # For advocacy: check if it's specifically the kind requested
-                        # Municipal budget advocacy needs specific evidence
-                        if 'city' in brief['description'].lower() or 'municipal' in brief['description'].lower():
-                            # Municipal budget advocacy - very strict
-                            if 'municipal' in explanation or 'city budget' in explanation or 'local government funding' in explanation:
-                                is_recommendation = True
-                            # Otherwise it's related but not a direct recommendation
-                        else:
-                            # General advocacy
-                            if 'supports advocacy' in explanation or 'related to advocacy' in explanation:
-                                is_recommendation = True
-                    elif need['intervention'] == 'research and evaluation':
-                        # For research: score and relevance matter
-                        if match['score'] >= 0.9:  # High relevance
-                            is_recommendation = True
-                    else:
-                        # For other needs: score > 0.5 = recommendation
-                        if match['score'] > 0.5:
-                            is_recommendation = True
-                    
-                    if is_recommendation:
+                    if classification in ['direct_support', 'organizational_precedent']:
                         recommendations.append(match)
                     else:
                         related_funding.append(match)
