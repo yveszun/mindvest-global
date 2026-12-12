@@ -156,6 +156,10 @@ def match_precedent_to_need(precedent: Dict, need: Dict, country: str) -> Tuple[
     """
     Determine if a precedent supports a specific need.
     
+    General youth mental health programmes provide context but should only
+    support specific interventions (like peer support) when the source
+    establishes that connection.
+    
     Returns:
         (matches, score, explanation)
     """
@@ -165,28 +169,42 @@ def match_precedent_to_need(precedent: Dict, need: Dict, country: str) -> Tuple[
     
     # Check intervention match
     need_intervention = need['intervention']
-    if need_intervention in precedent['supports']:
+    
+    # For peer support specifically, require explicit evidence
+    if need_intervention == 'peer support':
+        # Must explicitly support peer support
+        if 'peer support' in precedent['supports']:
+            matches = True
+            score += 0.6
+            reasons.append("explicitly supports peer support")
+        elif any('peer' in s for s in precedent['supports']):
+            matches = True
+            score += 0.5
+            reasons.append("supports peer-based intervention")
+        # General mental health programming can provide context but not direct support
+        elif 'youth mental health' in precedent['supports'] or 'mental health support' in precedent['supports']:
+            matches = True
+            score += 0.2  # Lower score - context only
+            reasons.append("general youth mental health (context, not specific to peer support)")
+    elif need_intervention in precedent['supports']:
         matches = True
         score += 0.5
         reasons.append(f"supports {need_intervention}")
-    
-    # Check if any intervention keywords match
-    for support in precedent['supports']:
-        if any(word in support for word in need_intervention.split()):
-            matches = True
-            score += 0.3
-            break
+    elif any(word in ' '.join(precedent['supports']) for word in need_intervention.split()):
+        matches = True
+        score += 0.3
+        reasons.append(f"related to {need_intervention}")
     
     # Check topic overlap
     topic_overlap = set(need['topics']) & set(precedent['topics'])
     if topic_overlap:
-        score += 0.3
+        score += 0.2
         reasons.append(f"addresses {', '.join(topic_overlap)}")
     
     # Check population match
     pop_overlap = set(need['populations']) & set(precedent['populations'])
     if pop_overlap:
-        score += 0.2
+        score += 0.15
         reasons.append(f"works with {', '.join(pop_overlap)}")
     
     # Geography considerations
@@ -196,17 +214,24 @@ def match_precedent_to_need(precedent: Dict, need: Dict, country: str) -> Tuple[
     # Check if country matches
     if country in precedent['geography']:
         geo_match = True
-        score += 0.3
+        score += 0.2
         reasons.append(f"confirmed work in {country}")
     # Check if regional
     elif 'Global' in precedent['geography'] or 'Global South' in precedent['geography']:
         geo_match = True
-        score += 0.1
+        score += 0.08
         geo_note = f"Global programme (not {country}-specific)"
     else:
         # Different country - can inform but doesn't establish eligibility
         geo_note = f"Precedent from {precedent['geography'][0]}, not {country}"
-        score += 0.05
+        score += 0.03
+    
+    # Label unrestricted grants clearly
+    if precedent.get('award_type') == 'unrestricted_organizational':
+        if not geo_note:
+            geo_note = "Unrestricted organizational grant (grantee's work, not award-specific)"
+        else:
+            geo_note += ". Unrestricted organizational grant"
     
     explanation = '; '.join(reasons)
     if geo_note:
@@ -282,6 +307,10 @@ def search_wellcome_records(description: str, country: str, limit: int = 3) -> L
     """
     Search Wellcome award records for research/evaluation precedents.
     
+    Requires evidence that the record matches the kind of work being proposed,
+    such as evaluation of a youth mental health intervention, community delivery,
+    or access to care. "Mental health" and "research" alone are insufficient.
+    
     Args:
         description: Project description
         country: Project country
@@ -301,25 +330,109 @@ def search_wellcome_records(description: str, country: str, limit: int = 3) -> L
             return []
         
         matches = []
+        description_lower = description.lower()
         
-        # Search for mental health research records
+        # Extract what intervention is being proposed
+        intervention_keywords = {
+            'peer support': ['peer support', 'peer-to-peer', 'peer program', 'peer-led'],
+            'intervention evaluation': ['pilot', 'intervention', 'programme', 'program', 'delivery', 'implementation'],
+            'community care': ['community', 'community-based', 'community health', 'primary care'],
+            'access to care': ['access', 'service', 'care', 'treatment'],
+            'youth mental health': ['youth', 'adolescent', 'young people', 'children', 'teen']
+        }
+        
+        # Determine what kind of work is being proposed
+        proposed_work = []
+        for category, keywords in intervention_keywords.items():
+            if any(kw in description_lower for kw in keywords):
+                proposed_work.append(category)
+        
+        # If no clear intervention type, return empty
+        if not proposed_work:
+            return []
+        
+        # Search for relevant records
         with open(wellcome_file, 'r', encoding='utf-8') as f:
             reader = csv.DictReader(f)
             
             for row in reader:
                 title = row.get('title', '').lower()
                 desc = row.get('description', '').lower()
+                combined = f"{title} {desc}"
                 
-                # Look for mental health research keywords
-                mental_health_keywords = ['mental health', 'depression', 'anxiety', 'psychosocial', 'wellbeing', 'well-being']
-                research_keywords = ['research', 'study', 'trial', 'evaluation', 'evidence']
+                # Must have mental health focus
+                mental_health_keywords = ['mental health', 'depression', 'anxiety', 'psychosocial', 'psychiatric']
+                has_mh = any(kw in combined for kw in mental_health_keywords)
                 
-                has_mh = any(kw in title or kw in desc for kw in mental_health_keywords)
-                has_research = any(kw in title or kw in desc for kw in research_keywords)
+                if not has_mh:
+                    continue
                 
-                if has_mh and has_research:
-                    # Create precedent format
+                # Must have research/evaluation focus
+                research_keywords = ['evaluation', 'trial', 'effectiveness', 'efficacy', 'pilot', 'feasibility', 'implementation']
+                has_research = any(kw in combined for kw in research_keywords)
+                
+                if not has_research:
+                    continue
+                
+                # Must match at least one aspect of the proposed work
+                relevance_score = 0
+                matching_aspects = []
+                
+                # Check intervention match
+                if 'peer support' in proposed_work:
+                    # Must have "peer support" or "peer-led" or similar, not just "peer-reviewed" or "peers"
+                    peer_terms = ['peer support', 'peer-led', 'peer-based', 'peer counseling', 'peer counselling']
+                    has_peer_intervention = any(term in combined for term in peer_terms)
+                    
+                    # Exclude if only "peer-reviewed" or "peers" (comparison)
+                    if has_peer_intervention:
+                        relevance_score += 0.5
+                        matching_aspects.append('peer support intervention')
+                    elif 'peer' in combined:
+                        # Check context - if only in "peer-reviewed" or "peers" context, skip
+                        peer_contexts = combined.split('peer')
+                        is_methodology = any('review' in ctx[:20] or 'review' in ctx[-20:] for ctx in peer_contexts[1:])
+                        if not is_methodology:
+                            # Might be relevant peer work
+                            relevance_score += 0.2
+                            matching_aspects.append('possible peer-related work')
+                
+                if 'intervention evaluation' in proposed_work or 'community care' in proposed_work:
+                    intervention_terms = ['intervention', 'programme', 'delivery', 'community', 'community-based']
+                    if any(term in combined for term in intervention_terms):
+                        relevance_score += 0.3
+                        matching_aspects.append('intervention/programme evaluation')
+                
+                if 'access to care' in proposed_work:
+                    access_terms = ['access', 'service', 'care delivery', 'treatment']
+                    if any(term in combined for term in access_terms):
+                        relevance_score += 0.3
+                        matching_aspects.append('access to care')
+                
+                if 'youth mental health' in proposed_work:
+                    youth_terms = ['youth', 'adolescent', 'young people', 'children', 'child', 'teen']
+                    if any(term in combined for term in youth_terms):
+                        relevance_score += 0.4
+                        matching_aspects.append('youth/adolescent population')
+                
+                # Exclude HIV-only studies unless they're about mental health interventions
+                exclude_hiv = 'hiv' in combined and not any(term in combined for term in ['mental health intervention', 'psychosocial support', 'depression', 'anxiety'])
+                
+                # Exclude basic science unless it's specifically about intervention
+                exclude_terms = ['synaptic', 'synapse', 'neurobiological', 'neurobiology', 'cellular', 'molecular']
+                is_basic_science = any(term in combined for term in exclude_terms)
+                
+                # Only include if relevance score is high enough and not basic science or HIV-only
+                if relevance_score >= 0.5 and not is_basic_science and not exclude_hiv and matching_aspects:
                     amount = float(row.get('amount_gbp', 0) or 0)
+                    grant_id = row.get('grant_id', '')
+                    
+                    # Determine source URL - use specific grant URL if available, otherwise portfolio-level
+                    source_url = row.get('source_url', '')
+                    if not source_url or source_url == 'https://wellcome.org/grant-funding':
+                        source_url_label = 'Portfolio-level link (specific grant page not available)'
+                    else:
+                        source_url_label = 'Grant record'
                     
                     precedent = {
                         'funder': 'Wellcome',
@@ -329,28 +442,22 @@ def search_wellcome_records(description: str, country: str, limit: int = 3) -> L
                         'amount': amount if amount > 0 else None,
                         'currency': 'GBP',
                         'geography': ['Global'],
-                        'populations': ['general'],
-                        'topics': ['mental health', 'research'],
-                        'interventions': ['research'],
+                        'populations': ['youth'] if 'youth/adolescent population' in matching_aspects else ['general'],
+                        'topics': ['mental health', 'research', 'evaluation'],
+                        'interventions': ['research', 'evaluation'],
                         'award_type': 'project',
                         'route_verified': False,
-                        'what_established': f"Wellcome awarded research grant: {row.get('title', 'Research project')[:100]}",
-                        'source_url': row.get('source_url', 'https://wellcome.org/grant-funding'),
-                        'supports': ['mental health research', 'evaluation']
+                        'what_established': f"Wellcome research: {row.get('title', 'Research project')[:120]}",
+                        'source_url': source_url if source_url else 'https://wellcome.org/grant-funding',
+                        'source_url_label': source_url_label,
+                        'grant_id': grant_id,
+                        'supports': matching_aspects
                     }
-                    
-                    # Score based on relevance
-                    score = 0.5  # Base score for research match
-                    
-                    # Additional points for youth/adolescent keywords
-                    youth_keywords = ['youth', 'adolescent', 'young people', 'children']
-                    if any(kw in title or kw in desc for kw in youth_keywords):
-                        score += 0.2
                     
                     matches.append({
                         'precedent': precedent,
-                        'score': score,
-                        'explanation': f"Wellcome mental health research grant ({precedent['year']})",
+                        'score': 0.5 + relevance_score,
+                        'explanation': f"Wellcome evaluation study: {', '.join(matching_aspects)}",
                         'need': {'intervention': 'research and evaluation'}
                     })
                     
