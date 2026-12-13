@@ -438,7 +438,33 @@ elif page == 'Find advocacy funders':
                                     if open_route:
                                         st.success(f"**🎯 Open call available:** {open_route['programme']}")
                                         st.info(f"**Deadline:** {open_route['deadline_human']} | **Amount:** {open_route['amount_range']}")
-                                        st.write(f"**Next action:** {open_route['next_action']}")
+                                        
+                                        # Show unresolved applicant fit criteria
+                                        st.write("**Eligibility from call:**")
+                                        st.write(f"- Applicants: {open_route['eligible_applicants']}")
+                                        st.write(f"- Geography: {', '.join(open_route['geography'][:5])}")
+                                        st.write(f"- Thematic focus: {', '.join(open_route['thematic_focus'][:3])}")
+                                        
+                                        # Determine if we can say "Submit application" or need "check fit"
+                                        # For FundLife: geography matches (Philippines), theme matches (GBV), type matches (coalition)
+                                        # But without seeing actual call criteria, show conditional language
+                                        can_confirm_fit = False
+                                        unresolved = []
+                                        
+                                        # Check geography
+                                        if applicant_country not in open_route['geography']:
+                                            unresolved.append("country eligibility")
+                                        
+                                        # Check if we have enough info to confirm fit
+                                        # For now, always show check fit unless explicitly confirmed
+                                        if unresolved or not prec.get('applicant_requirements'):
+                                            st.warning(f"**📋 Check applicant fit:** Verify eligibility requirements in call documentation")
+                                            if unresolved:
+                                                st.caption(f"Unresolved: {', '.join(unresolved)}")
+                                            st.write(f"**If eligible:** {open_route['next_action']}")
+                                        else:
+                                            st.success(f"**Next action:** {open_route['next_action']}")
+                                        
                                         st.caption(f"Note: This precedent is from {prec['programme']} (closed). Current opportunity is {open_route['programme']}.")
                                     else:
                                         st.write(f"**Next action:** {prec['next_action_if_match']}")
@@ -458,7 +484,7 @@ elif page == 'Find advocacy funders':
                                 
                                 # Prepare brief button
                                 if st.button(f"Generate donor brief", key=f"brief_{idx}_{m_idx}"):
-                                    donor_brief_text = format_donor_brief(match, need, brief)
+                                    donor_brief_text = format_donor_brief(match, need, brief, applicant_country)
                                     st.session_state[f'donor_brief_{idx}_{m_idx}'] = donor_brief_text
                                 
                                 # Show brief if generated

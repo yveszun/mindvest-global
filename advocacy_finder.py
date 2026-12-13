@@ -767,7 +767,7 @@ def find_advocacy_prospects(
     }
 
 
-def format_donor_brief(prospect: Dict, need: Dict, brief_context: str) -> str:
+def format_donor_brief(prospect: Dict, need: Dict, brief_context: str, applicant_country: str = None) -> str:
     """
     Format a donor-ready brief for a specific prospect.
     
@@ -775,6 +775,7 @@ def format_donor_brief(prospect: Dict, need: Dict, brief_context: str) -> str:
         prospect: Matched prospect (from find_advocacy_prospects results)
         need: The need being addressed
         brief_context: Original campaign brief
+        applicant_country: Applicant country for fit checking
     
     Returns:
         Formatted donor brief text
@@ -801,6 +802,7 @@ def format_donor_brief(prospect: Dict, need: Dict, brief_context: str) -> str:
     lines.append("WHY THIS FUNDER")
     lines.append("-" * 70)
     lines.append(f"Previous Support: {prec['what_established']}")
+    lines.append(f"Evidence Type: {prec['evidence_type'].replace('_', ' ').title()}")
     lines.append(f"Year: {prec['year']}")
     
     if prec.get('amount'):
@@ -809,7 +811,12 @@ def format_donor_brief(prospect: Dict, need: Dict, brief_context: str) -> str:
         lines.append("Amount: Not publicly disclosed")
     
     lines.append(f"Grantee: {prec['grantee']}")
-    lines.append(f"Activities Supported: {', '.join(prec['activities_supported'])}")
+    
+    if prec['activities_supported']:
+        lines.append(f"Activities Supported: {', '.join(prec['activities_supported'])}")
+    else:
+        lines.append("Activities Supported: Not detailed in source")
+    
     lines.append(f"Geographic Relevance: {prospect['geographic_relevance'].replace('_', ' ').title()}")
     lines.append("")
     lines.append(f"Match Strength: {prospect['explanation']}")
@@ -817,11 +824,47 @@ def format_donor_brief(prospect: Dict, need: Dict, brief_context: str) -> str:
     lines.append("")
     lines.append("ROUTE STATUS")
     lines.append("-" * 70)
-    lines.append(f"Current Status: {prec['route_status'].replace('_', ' ').title()}")
+    lines.append(f"Historical Route: {prec['route_status'].replace('_', ' ').title()}")
+    lines.append(f"Call Status: {prec['call_status']}")
     lines.append(f"Last Checked: {prec['route_last_checked']}")
     
+    # Check for open routes from same funder
     if prec['route_status'] == 'closed':
-        lines.append("Note: This programme cohort is closed. Recommended action below.")
+        open_route = next(
+            (r for r in CURRENT_OPEN_ROUTES 
+             if r['funder'] == prec['funder'] and r['route_status'] == 'open'),
+            None
+        )
+        
+        if open_route:
+            lines.append("")
+            lines.append("CURRENT OPEN CALL")
+            lines.append("-" * 70)
+            lines.append(f"Programme: {open_route['programme']}")
+            lines.append(f"Status: OPEN")
+            lines.append(f"Deadline: {open_route['deadline_human']}")
+            lines.append(f"Amount: {open_route['amount_range']}")
+            lines.append(f"Eligible Applicants: {open_route['eligible_applicants']}")
+            lines.append(f"Geography: {', '.join(open_route['geography'][:5])}")
+            lines.append(f"Thematic Focus: {', '.join(open_route['thematic_focus'][:3])}")
+            lines.append("")
+            lines.append("APPLICANT FIT CHECK")
+            lines.append("-" * 70)
+            
+            # Check if applicant country matches
+            if applicant_country and applicant_country in open_route['geography']:
+                lines.append(f"✓ Geography: {applicant_country} is in eligible geography")
+            elif applicant_country:
+                lines.append(f"⚠ Geography: Verify {applicant_country} eligibility with funder")
+            
+            lines.append("⚠ Organization type: Verify your type matches call criteria")
+            lines.append("⚠ Thematic focus: Verify your work aligns with call priorities")
+            lines.append("")
+            lines.append("IF ELIGIBLE:")
+            lines.append(f"  {open_route['next_action']}")
+            lines.append("")
+            lines.append(f"Note: Historical precedent from {prec['programme']} (closed).")
+            lines.append(f"Current opportunity is {open_route['programme']}.")
     
     lines.append("")
     lines.append("NEXT ACTION")
@@ -831,6 +874,7 @@ def format_donor_brief(prospect: Dict, need: Dict, brief_context: str) -> str:
     lines.append("ELIGIBILITY NOTES")
     lines.append("-" * 70)
     lines.append(f"Applicant Requirements: {prec.get('applicant_requirements', 'Check programme guidelines')}")
+    lines.append(f"Applicant Fit: {prec.get('applicant_fit_check', 'Verify with programme guidelines')}")
     lines.append(f"Eligible Costs: {prec.get('eligible_costs', 'Check programme guidelines')}")
     lines.append("")
     lines.append("EVIDENCE SOURCE")
