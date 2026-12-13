@@ -14,6 +14,14 @@ data/Wellcome-grants-awarded-*.xlsx
 data/wellcome_full_raw_source.csv
 data/wellcome_full_imported_all.csv
 
+# GC8 Survey Data - NEVER COMMIT
+*gc8*survey*.xlsx
+*gc8*survey*.xls
+*gc8*survey*.csv
+gc8_cases/
+gc8_responses/
+survey_responses/
+
 # Keep analytical files (essential for app, smaller size)
 !data/wellcome_full_analytical.csv
 !data/wellcome_full_mh_candidates_unreviewed.csv  

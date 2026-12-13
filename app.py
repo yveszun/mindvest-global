@@ -44,7 +44,7 @@ else:
     st.warning('⚠️ NO BUNDLED WELLCOME DATA: Award-Level Explorer requires dataset. Upload official Wellcome grants spreadsheet or run import pipeline.')
 
 st.warning('SYNTHETIC: Funder Discovery, Behavioral Intelligence, Capital Gaps and Prospect Dossier use fictional data. No BehaviorGPT calls are made.')
-page = st.sidebar.radio('Explore', ['Prepare a donor brief', 'Find advocacy funders', 'Verified Evidence', 'Award-Level Explorer', 'Mental Health Triage', 'Classification Validation', 'Overview', 'Funder Discovery', 'Behavioral Intelligence', 'Capital Gaps', 'Prospect Dossier', 'BehaviorGPT Readiness'])
+page = st.sidebar.radio('Explore', ['Prepare a donor brief', 'Find advocacy funders', 'Prepare a GC8 reprogramming brief', 'Verified Evidence', 'Award-Level Explorer', 'Mental Health Triage', 'Classification Validation', 'Overview', 'Funder Discovery', 'Behavioral Intelligence', 'Capital Gaps', 'Prospect Dossier', 'BehaviorGPT Readiness'])
 
 if page == 'Prepare a donor brief':
     st.header('Prepare a donor brief')
@@ -697,6 +697,258 @@ elif page == 'Find advocacy funders':
             st.divider()
             st.caption('**Methodology:** Activity-based matching prioritizes what the campaign does (stipends, coordination, mobilization, policy reform) over general topics. Geographic relevance considers in-country, regional, and cross-country precedents separately.')
             st.caption('**Coverage:** 15 verified precedents from 8 funders (DRF, DRAF, GBV Platform, EMpower, Robert Carr, Comic Relief, ICONIQ). All routes verified December 2026. See documentation for expansion roadmap.')
+
+elif page == 'Prepare a GC8 reprogramming brief':
+    st.header('Prepare a GC8 reprogramming brief')
+    st.caption('Document mental health activities proposed then reduced or removed from Global Fund grants')
+    st.info('✓ EVIDENCE-BASED: Uses reviewer-approved cases from GC8 survey. Tracks evidence labels (Reported/Confirmed/Documented).')
+    
+    from gc8_reprogramming_brief import GC8ReprogrammingCase, format_reprogramming_brief, CostItem
+    
+    st.markdown("""
+    **Purpose**: Create one-page briefs for reintroducing cut mental health activities into Global Fund grants.
+    
+    **Workflow**:
+    1. Reviewer approves a case from survey analysis
+    2. Enter case details with evidence labels
+    3. Add cost estimates (pending country team input)
+    4. Export brief with clear labels for what's verified vs. needs confirmation
+    """)
+    
+    # Case identification
+    st.subheader('1. Case Identification')
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        case_id = st.text_input('Case ID', 'CASE_001', help='From survey review shortlist')
+        country = st.text_input('Country', help='Grant country')
+    
+    with col2:
+        prepared_by = st.text_input('Prepared by', 'MindVest GC8 workflow')
+    
+    # Activity details
+    st.subheader('2. Activity Details')
+    
+    activity_description = st.text_area(
+        'What would this activity do?',
+        height=100,
+        placeholder='Describe the mental health activity - what it would do, how it would work...',
+        help='Be specific about the intervention model'
+    )
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        target_population = st.text_input(
+            'Who would it serve?',
+            placeholder='e.g., TB patients with depression symptoms',
+            help='Target population for the activity'
+        )
+    
+    with col2:
+        hiv_tb_outcome = st.text_input(
+            'HIV/TB outcome it aims to support',
+            placeholder='e.g., improve TB treatment adherence',
+            help='Link to Global Fund disease outcomes'
+        )
+    
+    # What changed
+    st.subheader('3. What Happened')
+    
+    what_was_proposed = st.text_area(
+        'What was proposed?',
+        height=80,
+        placeholder='Describe what was in the original proposal or discussion...'
+    )
+    
+    col1, col2 = st.columns([2, 1])
+    with col1:
+        what_changed = st.text_area(
+            'What changed?',
+            height=80,
+            placeholder='Was it: proposed then removed, proposed then reduced, discussed but never included, or something else?',
+            help='Be clear about what happened'
+        )
+    
+    with col2:
+        change_evidence_label = st.selectbox(
+            'Evidence label',
+            ['Reported in survey', 'Confirmed by country team', 'Documented in grant materials', 'To be verified']
+        )
+    
+    change_source = st.text_input(
+        'Where did this account come from?',
+        placeholder='e.g., Survey response from Country Coordinator, Email from PR, Grant proposal document',
+        help='Cite the source'
+    )
+    
+    # Grant entry point
+    st.subheader('4. Candidate Grant Entry Point')
+    
+    grant_entry_point = st.text_input(
+        'Grant route',
+        placeholder='e.g., GC8 Additional Investment Request, GC8 Reprogramming Window, Next grant cycle',
+        help='How could this be reintroduced?'
+    )
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        grant_source_link = st.text_input(
+            'Source link (optional)',
+            placeholder='https://...',
+            help='Link to grant guidance or call documentation'
+        )
+    
+    with col2:
+        grant_fit_to_check = st.text_input(
+            'What needs to be checked?',
+            value='To be verified: eligibility and submission window',
+            help='What remains unclear about this route'
+        )
+    
+    # Costs
+    st.subheader('5. Estimated Costs')
+    st.caption('Leave blank until country team provides budget details')
+    
+    num_cost_items = st.number_input('Number of cost items', min_value=0, max_value=10, value=0)
+    
+    cost_items_data = []
+    if num_cost_items > 0:
+        for i in range(num_cost_items):
+            st.markdown(f"**Cost Item {i+1}**")
+            col1, col2, col3, col4, col5 = st.columns([3, 1, 1, 1, 1])
+            
+            with col1:
+                desc = st.text_input(f'Description #{i+1}', key=f'cost_desc_{i}')
+            with col2:
+                qty = st.number_input(f'Quantity', min_value=0.0, value=0.0, key=f'cost_qty_{i}')
+            with col3:
+                unit = st.text_input(f'Unit', value='', key=f'cost_unit_{i}')
+            with col4:
+                unit_cost = st.number_input(f'Unit cost', min_value=0.0, value=0.0, key=f'cost_unit_cost_{i}')
+            with col5:
+                currency = st.selectbox(f'Currency', ['USD', 'EUR', 'GBP', 'Local'], key=f'cost_currency_{i}')
+            
+            total = qty * unit_cost if qty and unit_cost else 0.0
+            
+            cost_items_data.append({
+                'description': desc,
+                'quantity': qty if qty > 0 else None,
+                'unit': unit if unit else None,
+                'unit_cost': unit_cost if unit_cost > 0 else None,
+                'currency': currency,
+                'total': total if total > 0 else None
+            })
+    
+    cost_evidence_label = st.selectbox(
+        'Cost evidence',
+        ['To be provided by country team', 'Provided by country team', 'From grant budget document']
+    )
+    
+    # Next steps
+    st.subheader('6. Next Steps')
+    
+    next_decision = st.text_area(
+        'What decision is needed?',
+        placeholder='e.g., Whether to pursue GC8 reprogramming or wait for next grant cycle',
+        height=60
+    )
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        who_needs_involved = st.text_input(
+            'Who needs to be involved?',
+            placeholder='e.g., Country CCM, Global Fund FPM, MoH mental health focal point'
+        )
+    
+    with col2:
+        specific_question = st.text_input(
+            'Specific question for grant discussion',
+            placeholder='e.g., Is this activity consistent with approved NSP?'
+        )
+    
+    # Generate brief
+    st.divider()
+    
+    if st.button('Generate Brief', type='primary', use_container_width=True):
+        if not case_id or not country:
+            st.error('Case ID and Country are required')
+        elif not activity_description or not target_population or not hiv_tb_outcome:
+            st.error('Activity details (what, who, outcome) are required')
+        else:
+            # Create case object
+            case = GC8ReprogrammingCase(
+                case_id=case_id,
+                country=country,
+                activity_description=activity_description,
+                target_population=target_population,
+                hiv_tb_outcome=hiv_tb_outcome,
+                what_was_proposed=what_was_proposed,
+                what_changed=what_changed,
+                change_source=change_source,
+                change_evidence_label=change_evidence_label,
+                grant_entry_point=grant_entry_point,
+                grant_source_link=grant_source_link,
+                grant_fit_to_check=grant_fit_to_check,
+                cost_evidence_label=cost_evidence_label,
+                next_decision=next_decision,
+                who_needs_involved=who_needs_involved,
+                specific_question=specific_question,
+                prepared_by=prepared_by
+            )
+            
+            # Add cost items
+            for item_data in cost_items_data:
+                if item_data['description']:
+                    case.add_cost_item(**item_data)
+            
+            # Mark unverified details
+            if not what_was_proposed or len(what_was_proposed.strip()) < 20:
+                case.mark_unverified('What was proposed - needs more detail')
+            
+            if change_evidence_label == 'To be verified':
+                case.mark_unverified('Change account - needs verification')
+            
+            if not grant_entry_point:
+                case.mark_unverified('Grant entry point - not identified')
+            
+            if not cost_items_data or not all(item['quantity'] for item in cost_items_data):
+                case.mark_unverified('Costs - pending country team input')
+            
+            # Generate brief text
+            brief_text = format_reprogramming_brief(case)
+            
+            st.success('✓ Brief generated')
+            
+            # Display preview
+            with st.expander('📄 Preview Brief', expanded=True):
+                st.text_area('', brief_text, height=600, key='preview')
+            
+            # Download button
+            filename = f"gc8_brief_{case_id}_{country.lower().replace(' ', '_')}.txt"
+            st.download_button(
+                'Download Brief',
+                data=brief_text,
+                file_name=filename,
+                mime='text/plain',
+                use_container_width=True
+            )
+            
+            # Verification checklist
+            st.subheader('Export Verification')
+            st.caption('Check that labels and blank fields are preserved:')
+            
+            checklist = []
+            checklist.append(('Evidence label present', f'[{change_evidence_label}]' in brief_text))
+            checklist.append(('Cost evidence label present', f'[{cost_evidence_label}]' in brief_text))
+            checklist.append(('Source cited', bool(change_source) and change_source in brief_text))
+            checklist.append(('Unverified items flagged', '[TBD]' in brief_text or 'To be' in brief_text))
+            checklist.append(('Grant source preserved', not grant_source_link or grant_source_link in brief_text))
+            
+            for check, passed in checklist:
+                st.write(f"{'✓' if passed else '✗'} {check}")
+    
+    st.divider()
+    st.caption('**Privacy**: This page accepts reviewer-approved cases only. Do not enter raw survey responses, emails, or personal data. Keep unverified details clearly labeled.')
 
 elif page == 'Verified Evidence':
     st.header('Verified public financing evidence')
