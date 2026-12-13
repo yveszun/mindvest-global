@@ -44,7 +44,7 @@ else:
     st.warning('⚠️ NO BUNDLED WELLCOME DATA: Award-Level Explorer requires dataset. Upload official Wellcome grants spreadsheet or run import pipeline.')
 
 st.warning('SYNTHETIC: Funder Discovery, Behavioral Intelligence, Capital Gaps and Prospect Dossier use fictional data. No BehaviorGPT calls are made.')
-page = st.sidebar.radio('Explore', ['Prepare a donor brief', 'Verified Evidence', 'Award-Level Explorer', 'Mental Health Triage', 'Classification Validation', 'Overview', 'Funder Discovery', 'Behavioral Intelligence', 'Capital Gaps', 'Prospect Dossier', 'BehaviorGPT Readiness'])
+page = st.sidebar.radio('Explore', ['Prepare a donor brief', 'Find advocacy funders', 'Verified Evidence', 'Award-Level Explorer', 'Mental Health Triage', 'Classification Validation', 'Overview', 'Funder Discovery', 'Behavioral Intelligence', 'Capital Gaps', 'Prospect Dossier', 'BehaviorGPT Readiness'])
 
 if page == 'Prepare a donor brief':
     st.header('Prepare a donor brief')
@@ -216,6 +216,254 @@ if page == 'Prepare a donor brief':
         st.divider()
         st.caption('**Methodology:** Transparent, deterministic matching on intervention type, population, topic, and geography. Advocacy precedents support policy/budget asks; they do not establish eligibility for direct service funding.')
         st.caption('**Limitations:** Database contains curated verified records only. Many funders do not publish individual grant details. Absence of a precedent does not mean funding is unavailable.')
+
+
+elif page == 'Find advocacy funders':
+    st.header('Find advocacy funders across Asia-Pacific')
+    st.caption('Match your advocacy campaign to verified funding precedents. Focus on activities and costs, not just topics.')
+    
+    # Coverage warning
+    st.warning('⚠️ **MVP Coverage**: This initial build includes 4 verified precedents. Geographic coverage is limited. See documentation for expansion roadmap.')
+    
+    from advocacy_finder import (
+        find_advocacy_prospects,
+        format_donor_brief,
+        EXAMPLE_BRIEFS,
+        VERIFIED_ADVOCACY_PRECEDENTS
+    )
+    
+    # Input section
+    st.subheader('Campaign Details')
+    
+    col1, col2 = st.columns([2, 1])
+    
+    with col1:
+        brief = st.text_area(
+            'Campaign brief',
+            height=150,
+            placeholder='Describe your advocacy campaign: what you want to achieve, who you serve, what activities need funding...',
+            help='Include specific activities: stipends, coalition coordination, policy work, mobilization, etc.'
+        )
+    
+    with col2:
+        applicant_country = st.selectbox(
+            'Lead applicant country',
+            ['Philippines', 'Thailand', 'Indonesia', 'India', 'Vietnam', 'Malaysia', 'Other'],
+            help='Where is the lead applicant organization based?'
+        )
+        
+        applicant_type = st.selectbox(
+            'Organization type',
+            ['Youth-led', 'Coalition/Network', 'Grassroots', 'NGO', 'Community group', 'Other']
+        )
+    
+    # Multi-country option
+    is_multi_country = st.checkbox('Multi-country campaign')
+    implementation_countries = None
+    if is_multi_country:
+        impl_countries_input = st.text_input(
+            'Implementation countries (comma-separated)',
+            placeholder='Philippines, Thailand, Indonesia',
+            help='List all countries where the campaign will take place'
+        )
+        if impl_countries_input:
+            implementation_countries = [c.strip() for c in impl_countries_input.split(',')]
+    
+    # Example buttons
+    st.write('**Try an example:**')
+    ex_col1, ex_col2 = st.columns(2)
+    
+    with ex_col1:
+        if st.button('Philippines youth advocacy', use_container_width=True):
+            example = EXAMPLE_BRIEFS['philippines_youth_advocacy']
+            st.session_state['example_brief'] = example['brief']
+            st.session_state['example_country'] = example['applicant_country']
+            st.session_state['example_type'] = example['applicant_type']
+            st.rerun()
+    
+    with ex_col2:
+        if st.button('Multi-country coalition', use_container_width=True):
+            example = EXAMPLE_BRIEFS['multi_country_coalition']
+            st.session_state['example_brief'] = example['brief']
+            st.session_state['example_country'] = example['applicant_country']
+            st.session_state['example_countries'] = ', '.join(example['implementation_countries'])
+            st.session_state['example_type'] = example['applicant_type']
+            st.rerun()
+    
+    # Apply example if set
+    if 'example_brief' in st.session_state:
+        brief = st.session_state.pop('example_brief')
+    if 'example_country' in st.session_state:
+        applicant_country = st.session_state.pop('example_country')
+    if 'example_type' in st.session_state:
+        applicant_type = st.session_state.pop('example_type')
+    
+    # View database
+    with st.expander('View verified precedents database'):
+        st.caption(f'{len(VERIFIED_ADVOCACY_PRECEDENTS)} verified advocacy precedents')
+        prec_df = pd.DataFrame([
+            {
+                'Funder': p['funder'],
+                'Programme': p['programme'],
+                'Grantee': p['grantee'],
+                'Year': p['year'],
+                'Activities': ', '.join(p['activities_supported'][:2]),
+                'Geography': ', '.join(p['implementation_countries'][:2]),
+                'Route': p['route_status'].replace('_', ' ').title(),
+                'Source': p['source_url']
+            }
+            for p in VERIFIED_ADVOCACY_PRECEDENTS
+        ])
+        st.dataframe(prec_df, hide_index=True, use_container_width=True)
+    
+    # Run search
+    if brief:
+        results = find_advocacy_prospects(
+            brief,
+            applicant_country,
+            implementation_countries,
+            applicant_type
+        )
+        
+        st.divider()
+        st.subheader('Funding Prospects')
+        
+        if results['total_needs'] == 0:
+            st.warning('No funding needs identified. Add details about specific activities or costs.')
+        else:
+            # Summary metrics
+            col1, col2, col3 = st.columns(3)
+            with col1:
+                st.metric('Campaign needs', results['total_needs'])
+            with col2:
+                total_matches = sum(len(r['matches']) for r in results['needs'])
+                st.metric('Total prospects', total_matches)
+            with col3:
+                strong_matches = sum(
+                    1 for r in results['needs']
+                    for m in r['matches']
+                    if m['classification'] == 'direct_support'
+                )
+                st.metric('Direct support', strong_matches)
+            
+            # Coverage note
+            st.info(results['coverage_note'])
+            
+            # Show prospects by need
+            for idx, result in enumerate(results['needs'], 1):
+                need = result['need']
+                
+                st.markdown(f"### {idx}. {need['description']}")
+                st.caption(f"Activity: {need['activity'].replace('_', ' ').title()} | Priority: {need['priority'].title()}")
+                
+                if result['has_precedent']:
+                    # Separate by classification
+                    recommendations = [m for m in result['matches'] if m['classification'] == 'direct_support']
+                    related = [m for m in result['matches'] if m['classification'] != 'direct_support']
+                    
+                    # Show recommendations
+                    if recommendations:
+                        st.success(f"✓ {len(recommendations)} direct support precedent(s)")
+                        
+                        for m_idx, match in enumerate(recommendations, 1):
+                            prec = match['precedent']
+                            
+                            with st.container():
+                                col_a, col_b = st.columns([3, 1])
+                                
+                                with col_a:
+                                    st.markdown(f"**{prec['funder']}** — {prec['programme']}")
+                                    st.caption(f"{prec['grantee']} ({prec['year']})")
+                                
+                                with col_b:
+                                    # Route status badge
+                                    if prec['route_status'] == 'open':
+                                        st.success('✓ Open')
+                                    elif prec['route_status'] == 'research_needed':
+                                        st.warning('Research needed')
+                                    else:
+                                        st.error('Closed')
+                                
+                                st.write(f"**Activities:** {', '.join(prec['activities_supported'])}")
+                                st.write(f"**Match:** {match['explanation']}")
+                                st.write(f"**Next action:** {prec['next_action_if_match']}")
+                                
+                                # Prepare brief button
+                                if st.button(f"Prepare donor brief", key=f"brief_{idx}_{m_idx}"):
+                                    donor_brief_text = format_donor_brief(match, need, brief)
+                                    st.session_state[f'donor_brief_{idx}_{m_idx}'] = donor_brief_text
+                                
+                                # Show brief if generated
+                                if f'donor_brief_{idx}_{m_idx}' in st.session_state:
+                                    with st.expander('View donor brief'):
+                                        brief_text = st.session_state[f'donor_brief_{idx}_{m_idx}']
+                                        st.text_area('', brief_text, height=400, key=f'brief_text_{idx}_{m_idx}')
+                                        st.download_button(
+                                            'Download brief',
+                                            data=brief_text,
+                                            file_name=f'donor_brief_{prec["funder"].lower().replace(" ", "_")}.txt',
+                                            key=f'download_{idx}_{m_idx}'
+                                        )
+                                
+                                st.markdown(f"[View source]({prec['source_url']})")
+                                st.divider()
+                    else:
+                        st.warning('No direct support precedents found')
+                    
+                    # Show related
+                    if related:
+                        with st.expander(f"Related precedents ({len(related)}) - context only"):
+                            st.caption("These precedents provide context but don't directly support this specific activity.")
+                            for m_idx, match in enumerate(related, 1):
+                                prec = match['precedent']
+                                st.write(f"**{m_idx}. {prec['funder']}** — {prec['grantee']} ({prec['year']})")
+                                st.write(f"   {match['explanation']}")
+                                st.write(f"   [Source]({prec['source_url']})")
+                                st.write("")
+                else:
+                    st.warning(f"No precedents found for {need['activity'].replace('_', ' ')}")
+                    st.write("**Recommendations:**")
+                    st.write("- Expand search to adjacent sectors and activities")
+                    st.write("- Contact regional networks for referrals")
+                    st.write("- Consider partnership with organizations that have funder relationships")
+                
+                st.divider()
+            
+            # Overall next steps
+            st.subheader('Next Steps Summary')
+            
+            all_prospects = [
+                (result['need'], match)
+                for result in results['needs']
+                for match in result['matches']
+            ]
+            
+            # Group by action priority
+            pursue_now = [p for p in all_prospects if p[1]['precedent']['route_status'] == 'open']
+            research_further = [p for p in all_prospects if p[1]['precedent']['route_status'] == 'research_needed']
+            parked = [p for p in all_prospects if p[1]['precedent']['route_status'] == 'closed']
+            
+            col1, col2, col3 = st.columns(3)
+            
+            with col1:
+                st.metric('Pursue now', len(pursue_now))
+                if pursue_now:
+                    for need, match in pursue_now[:2]:
+                        st.caption(f"• {match['precedent']['funder']}")
+            
+            with col2:
+                st.metric('Research further', len(research_further))
+                if research_further:
+                    for need, match in research_further[:2]:
+                        st.caption(f"• {match['precedent']['funder']}")
+            
+            with col3:
+                st.metric('Parked', len(parked))
+                st.caption('Routes closed or low priority')
+            
+            st.divider()
+            st.caption('**Methodology:** Activity-based matching prioritizes what the campaign does (stipends, coordination, mobilization) over general topics. Geographic relevance considers in-country, regional, and cross-country precedents separately.')
+            st.caption('**Limitations:** MVP coverage includes 4 verified precedents. Many Asia-Pacific advocacy funders are not yet included. Absence of a match reflects current database coverage, not funding availability.')
 
 elif page == 'Verified Evidence':
     st.header('Verified public financing evidence')
