@@ -223,7 +223,7 @@ elif page == 'Find advocacy funders':
     st.caption('Match your advocacy campaign to verified funding precedents. Focus on activities and costs, not just topics.')
     
     # Coverage warning
-    st.warning('⚠️ **MVP Coverage**: This initial build includes 4 verified precedents. Geographic coverage is limited. See documentation for expansion roadmap.')
+    st.warning('⚠️ **MVP Coverage**: This initial build includes 5 verified precedents. Geographic coverage is limited. See documentation for expansion roadmap.')
     
     from advocacy_finder import (
         find_advocacy_prospects,
@@ -271,7 +271,7 @@ elif page == 'Find advocacy funders':
     
     # Example buttons
     st.write('**Try an example:**')
-    ex_col1, ex_col2 = st.columns(2)
+    ex_col1, ex_col2, ex_col3 = st.columns(3)
     
     with ex_col1:
         if st.button('Philippines youth advocacy', use_container_width=True):
@@ -282,6 +282,14 @@ elif page == 'Find advocacy funders':
             st.rerun()
     
     with ex_col2:
+        if st.button('Nepal psychosocial rights', use_container_width=True):
+            example = EXAMPLE_BRIEFS['nepal_psychosocial_rights']
+            st.session_state['example_brief'] = example['brief']
+            st.session_state['example_country'] = example['applicant_country']
+            st.session_state['example_type'] = example['applicant_type']
+            st.rerun()
+    
+    with ex_col3:
         if st.button('Multi-country coalition', use_container_width=True):
             example = EXAMPLE_BRIEFS['multi_country_coalition']
             st.session_state['example_brief'] = example['brief']

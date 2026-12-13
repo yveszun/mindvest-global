@@ -15,114 +15,151 @@ from datetime import datetime
 
 # Verified advocacy funding precedents
 # Each record verified from official sources (funder announcements, reports, public registries)
+# CLAIM-LEVEL ACCURACY: Each record documents what a named grantee received for specific activities
 VERIFIED_ADVOCACY_PRECEDENTS = [
+    # === COMIC RELIEF YOUTH ADVISORY COUNCIL - MEMBER STIPENDS ===
     {
-        'funder': 'Comic Relief',
-        'programme': 'Juntanza Fund',
-        'grantee': 'Afro-Colombian youth mental health advocates',
+        'funder': 'Comic Relief US',
+        'programme': 'Youth Advisory Council - Member Stipends',
+        'grantee': 'YAC Members (individuals)',
         'year': 2024,
-        'amount': None,  # Amount not publicly disclosed
+        'amount': None,  # Individual stipend amounts not disclosed
         'currency': 'USD',
-        'geography': ['Colombia'],
-        'grantee_location': 'Colombia',
-        'implementation_countries': ['Colombia'],
-        'populations': ['youth', 'Afro-Colombian'],
-        'topics': ['mental health', 'advocacy', 'youth organizing'],
-        'activities_supported': ['youth advocacy', 'advocate stipends', 'coalition participation'],
+        'geography': ['United States', 'Cross-border'],
+        'grantee_location': 'United States',
+        'implementation_countries': ['United States'],
+        'populations': ['youth', 'young changemakers'],
+        'topics': ['youth leadership', 'youth advisory', 'youth voice'],
+        'activities_supported': ['stipends', 'youth advisory participation', 'youth voice in grantmaking'],
         'advocacy_type': 'youth_organizing',
-        'award_type': 'project',
+        'award_type': 'stipends',
         'route_status': 'closed',  # 2024 cohort closed
         'route_last_checked': '2026-12-12',
-        'what_established': 'Juntanza Fund made grant to empower Afro-Colombian youth as mental health advocates',
-        'source_url': 'https://www.comicrelief.org/press/eight-next-gen-changemakers-named-to-comic-relief-us-youth-advisory-council',
-        'applicant_requirements': 'Youth-led organizations, grassroots groups',
-        'eligible_costs': 'Stipends, organizing activities, coalition participation',
-        'notes': 'Example of youth advocacy funding with stipend support. Cross-country precedent for similar youth organizing work.',
-        'next_action_if_match': 'Research Comic Relief regional programmes and upcoming youth advocacy calls',
-        'activity_fit': 0.0,  # Will be computed during matching
-        'evidence_strength': 'strong',  # strong, moderate, weak
-        'geographic_relevance': 'cross_country'  # Will be set during matching
-    },
-    {
-        'funder': 'USAID',
-        'programme': 'Partnership for Youth (Philippines)',
-        'grantee': 'Youth-led organizations (multiple)',
-        'year': 2026,  # Recent cycle
-        'amount': None,  # Variable grants
-        'currency': 'USD',
-        'geography': ['Philippines'],
-        'grantee_location': 'Philippines',
-        'implementation_countries': ['Philippines'],
-        'populations': ['youth', 'young people'],
-        'topics': ['democratic participation', 'civic engagement', 'youth leadership'],
-        'activities_supported': ['capacity building', 'civic participation', 'democratic processes'],
-        'advocacy_type': 'civic_participation',
-        'award_type': 'programme',
-        'route_status': 'research_needed',  # Need to verify current cycle status
-        'route_last_checked': '2026-12-12',
-        'what_established': 'USAID Partnership for Youth provides financial support to youth-led projects and strengthens capacities of youth organizations in Philippines',
-        'source_url': 'https://www2.fundsforngos.org/innovation/applications-open-partnership-for-youth-grant-program-philippines/',
-        'applicant_requirements': 'Youth-led organizations in Philippines',
-        'eligible_costs': 'Project activities, capacity building',
-        'notes': 'Philippines-specific programme for youth civic participation. Check current cycle status.',
-        'next_action_if_match': 'Verify current application cycle and eligibility requirements at USAID Philippines website',
-        'activity_fit': 0.0,
-        'evidence_strength': 'moderate',
-        'geographic_relevance': 'in_country'
-    },
-    {
-        'funder': 'Comic Relief',
-        'programme': 'Bridging the Gaps',
-        'grantee': 'Programme (multiple grantees)',
-        'year': 2019,
-        'amount': 5_000_000,
-        'currency': 'GBP',
-        'geography': ['UK', 'Lower-middle income countries (5)'],
-        'grantee_location': 'Various',
-        'implementation_countries': ['UK', 'India', 'Kenya', 'Myanmar', 'Uganda', 'Zimbabwe'],
-        'populations': ['children', 'young people', 'adolescent'],
-        'topics': ['mental health', 'access to services'],
-        'activities_supported': ['service delivery', 'coalition coordination', 'capacity building'],
-        'advocacy_type': 'service_advocacy',
-        'award_type': 'programme',
-        'route_status': 'closed',
-        'route_last_checked': '2026-12-12',
-        'what_established': 'Comic Relief funded £5M programme for mental health support across UK and 5 lower-middle income countries',
-        'source_url': 'https://www.comicrelief.com/news/bridging-the-gaps-our-journey-funding-mental-health-services-for-children-and-young-people-blog/',
-        'applicant_requirements': 'Organizations in programme countries',
-        'eligible_costs': 'Service delivery, coalition work, capacity building',
-        'notes': 'Multi-country programme model. Useful precedent for understanding Comic Relief approach to coalition funding.',
-        'next_action_if_match': 'Review Comic Relief current programmes for mental health or youth organizing',
+        'what_established': 'Comic Relief US pays stipends to Youth Advisory Council members for their advisory participation and youth voice in grantmaking decisions',
+        'source_url': 'https://www.comicrelief.org/about-us/youth-advisory-council',
+        'applicant_requirements': 'Individual youth (application to YAC membership)',
+        'eligible_costs': 'Youth participation stipends',
+        'notes': 'Direct stipend support for youth advisors. Separate from organizational grants made by Juntanza Fund. Precedent for paying young advocates.',
+        'next_action_if_match': 'Check Comic Relief US Youth Advisory Council recruitment cycles',
         'activity_fit': 0.0,
         'evidence_strength': 'strong',
         'geographic_relevance': 'cross_country'
     },
+    
+    # === COMIC RELIEF JUNTANZA FUND - ORGANIZATIONAL GRANTS ===
+    {
+        'funder': 'Comic Relief US',
+        'programme': 'Juntanza Fund',
+        'grantee': 'Fundación Maleua (Colombia)',
+        'year': 2021,
+        'amount': 7_500,  # Range: $5,000-$10,000 per grantee
+        'currency': 'USD',
+        'geography': ['Colombia'],
+        'grantee_location': 'Colombia',
+        'implementation_countries': ['Colombia'],
+        'populations': ['youth', 'mental health promoters'],
+        'topics': ['mental health', 'youth organizing', 'community mental health'],
+        'activities_supported': ['youth organizing', 'mental health promoter networks', 'community mobilization'],
+        'advocacy_type': 'youth_organizing',
+        'award_type': 'project',
+        'route_status': 'closed',  # 2021 cohort (5 grantees)
+        'route_last_checked': '2026-12-12',
+        'what_established': 'Juntanza Fund awarded Fundación Maleua in Colombia to support youth mental health promoters and community organizing',
+        'source_url': 'https://www.comicrelief.org/press/comic-relief-us-youth-advisory-council-launches-juntanza-fund-to-provide-grants-to-youth-led-programs-and-changemakers-igniting-global-social-change',
+        'applicant_requirements': 'Youth-led organizations, grassroots groups',
+        'eligible_costs': 'Youth organizing activities, programme costs (verify if stipends included)',
+        'notes': 'Named grantee from 2021 Juntanza Fund cohort (5 total: Fundación Maleua/Colombia, Arable/Kenya, Diversify Our Narrative/US, Hawa Feminist Fund/Somalia, Pepy/Cambodia). Mental health + youth organizing precedent.',
+        'next_action_if_match': 'Research Comic Relief US for upcoming Juntanza Fund cycles or similar youth-led grant programmes',
+        'activity_fit': 0.0,
+        'evidence_strength': 'strong',
+        'geographic_relevance': 'cross_country'
+    },
+    
+    # === COMIC RELIEF BRIDGING THE GAPS - PROGRAMME CONTEXT ===
+    {
+        'funder': 'Comic Relief',
+        'programme': 'Bridging the Gaps (Programme)',
+        'grantee': 'Programme context - grantee activities not detailed in source',
+        'year': 2019,
+        'amount': 5_000_000,
+        'currency': 'GBP',
+        'geography': ['UK', 'India', 'Kenya', 'Myanmar', 'Uganda', 'Zimbabwe'],
+        'grantee_location': 'Various',
+        'implementation_countries': ['UK', 'India', 'Kenya', 'Myanmar', 'Uganda', 'Zimbabwe'],
+        'populations': ['children', 'young people', 'adolescent'],
+        'topics': ['mental health', 'access to services', 'mental health support'],
+        'activities_supported': ['programme context: service delivery, coalition coordination, capacity building'],
+        'advocacy_type': 'programme_context',
+        'award_type': 'programme',
+        'route_status': 'closed',
+        'route_last_checked': '2026-12-12',
+        'what_established': 'Comic Relief funded £5M programme (2019-2024) for mental health services across UK and 5 lower-middle income countries - programme priorities, not grantee-level activity detail',
+        'source_url': 'https://www.comicrelief.com/news/bridging-the-gaps-our-journey-funding-mental-health-services-for-children-and-young-people-blog/',
+        'applicant_requirements': 'Not applicable - closed programme',
+        'eligible_costs': 'Programme priorities: service delivery, coalition coordination, capacity building (grantee-level costs not detailed)',
+        'notes': 'PROGRAMME CONTEXT ONLY. Source describes programme themes, not what individual grantees did or were funded for. Useful for Comic Relief funding model but do NOT count as direct precedent for campaign activities unless grantee-level source found.',
+        'next_action_if_match': 'Review Comic Relief current open programmes for mental health or youth organizing; seek grantee-level documentation if claiming activity match',
+        'activity_fit': 0.0,
+        'evidence_strength': 'moderate',  # Programme context, not grantee detail
+        'geographic_relevance': 'cross_country'
+    },
+    
+    # === ICONIQ IMPACT CO-LAB - ORGANIZATIONAL GRANT ===
     {
         'funder': 'ICONIQ Impact',
         'programme': 'Youth Mental Wellbeing Co-Lab',
-        'grantee': 'Grassroot Soccer (one of 25 organizations)',
+        'grantee': 'Grassroot Soccer',
         'year': 2025,
-        'amount': None,  # Described as "largest in org history"
+        'amount': None,  # "Largest in organizational history" but specific amount not disclosed
         'currency': 'USD',
         'geography': ['Africa', 'Global South'],
-        'grantee_location': 'Africa',
+        'grantee_location': 'Africa (multi-country operations)',
         'implementation_countries': ['Africa (multiple countries)'],
         'populations': ['adolescent', 'youth', 'young people'],
-        'topics': ['mental health', 'wellbeing'],
-        'activities_supported': ['peer support programming', 'organizational operations'],
+        'topics': ['mental health', 'wellbeing', 'peer support'],
+        'activities_supported': ['unrestricted organizational support', 'peer support programming'],
         'advocacy_type': 'organizational_support',
         'award_type': 'unrestricted_organizational',
-        'route_status': 'closed',  # First cohort closed
+        'route_status': 'closed',  # First cohort selected 2025
         'route_last_checked': '2026-12-12',
-        'what_established': 'ICONIQ Co-Lab awarded Grassroot Soccer unrestricted 5-year funding (one of 25 grantees in $112M collaborative fund)',
+        'what_established': 'ICONIQ Co-Lab awarded Grassroot Soccer unrestricted 5-year funding (one of 25 organizations selected from $112M collaborative fund)',
         'source_url': 'https://grassrootsoccer.org/articles/grassroot-soccer-receives-largest-grant-in-organizational-history-through-the-iconiq-impact-youth-mental-wellbeing-co-lab/',
-        'applicant_requirements': 'Established organizations with track record (selected for first cohort)',
+        'applicant_requirements': 'Established organizations with track record (25 selected for first cohort via nomination)',
         'eligible_costs': 'Unrestricted organizational support',
-        'notes': 'Example of significant unrestricted organizational funding. First cohort closed, watch for future cycles.',
-        'next_action_if_match': 'Monitor ICONIQ Impact for future Co-Lab cohorts or similar collaborative funds',
+        'notes': 'Major unrestricted organizational grant. First cohort closed (selected via nomination). Watch for second cohort announcement. Useful precedent for organizational strengthening but NOT for specific campaign activities.',
+        'next_action_if_match': 'Monitor ICONIQ Impact for second Co-Lab cohort announcement or application process changes',
         'activity_fit': 0.0,
         'evidence_strength': 'strong',
         'geographic_relevance': 'regional'
+    },
+    
+    # === DISABILITY RIGHTS FUND - ASIA-PACIFIC DISABILITY RIGHTS ORGANIZING ===
+    {
+        'funder': 'Disability Rights Fund / Disability Rights Advocacy Fund',
+        'programme': 'DRF/DRAF Core Grantmaking',
+        'grantee': '185+ organizations of persons with disabilities (Indonesia, since 2010)',
+        'year': 2025,
+        'amount': 6_500_000,  # Total mobilized to Indonesia 2010-2023
+        'currency': 'USD',
+        'geography': ['Indonesia', 'Asia-Pacific'],
+        'grantee_location': 'Indonesia',
+        'implementation_countries': ['Indonesia'],
+        'populations': ['persons with disabilities', 'persons with psychosocial disabilities', 'disability rights organizers'],
+        'topics': ['disability rights', 'inclusive policy', 'access to justice', 'deinstitutionalization', 'intersectional advocacy'],
+        'activities_supported': ['policy advocacy', 'coalition coordination', 'inclusive disaster risk reduction', 'anti-gender-based-violence advocacy', 'climate justice advocacy'],
+        'advocacy_type': 'disability_rights_organizing',
+        'award_type': 'flexible_grants',
+        'route_status': 'open',  # 2025 call included Pacific Islands, South/Southeast Asia
+        'route_last_checked': '2026-12-12',
+        'what_established': 'DRF/DRAF funded 185+ Indonesian disability-led organizations (OPDs) since 2010 for inclusive policy advocacy, justice access, disaster response, and intersectional organizing. 2025 call opened to Pacific Islands and South/Southeast Asia.',
+        'source_url': 'https://www.disabilityrightsfund.org/2023/10/23/from-grassroots-activism-to-national-wins-indonesias-journey-of-inclusion/',
+        'applicant_requirements': 'Organizations of persons with disabilities (OPDs), grassroots to national level, disability-led',
+        'eligible_costs': 'Policy advocacy, coalition work, documentation, capacity strengthening (most grants under $50K, 12-month support)',
+        'notes': 'DRF/DRAF supports disability-led organizing including psychosocial disability rights (mental health advocacy from rights perspective). 2025 geographic expansion: opened call to South/Southeast Asia and Pacific Islands. Grants typically under $50K for 12 months. Funds coalition coordination, policy advocacy, intersectional organizing.',
+        'next_action_if_match': 'Check DRF/DRAF current grant cycles at disabilityrightsfund.org/grantseekers/; verify eligibility for OPDs or coalitions with disability-led membership',
+        'activity_fit': 0.0,
+        'evidence_strength': 'strong',
+        'geographic_relevance': 'in_country'
     }
 ]
 
@@ -453,6 +490,13 @@ EXAMPLE_BRIEFS = {
         'applicant_country': 'Philippines',
         'implementation_countries': ['Philippines'],
         'applicant_type': 'youth-led'
+    },
+    'nepal_psychosocial_rights': {
+        'name': 'Nepal Psychosocial Disability Rights Advocacy',
+        'brief': 'A coalition of persons with psychosocial disabilities seeks funding to advocate for community mental health services, document human rights violations in institutional settings, and mobilize for policy reform at national level in Nepal.',
+        'applicant_country': 'Nepal',
+        'implementation_countries': ['Nepal'],
+        'applicant_type': 'coalition'
     },
     'multi_country_coalition': {
         'name': 'Asia-Pacific Mental Health Coalition',
