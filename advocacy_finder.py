@@ -16,6 +16,14 @@ from datetime import datetime
 # Verified advocacy funding precedents
 # Each record verified from official sources (funder announcements, reports, public registries)
 # CLAIM-LEVEL ACCURACY: Each record documents what a named grantee received for specific activities
+# 
+# ROUTE STATUS RULES:
+# - 'open': Active application cycle accepting new applications
+# - 'closed': Past cohort/award, no current cycle, or cycle closed
+# - 'monitor': Funder active but no current call (check periodically)
+# 
+# A past geographic expansion or historical grant cannot turn a closed round into an open route.
+# Always verify current call status at funder website before marking 'open'.
 VERIFIED_ADVOCACY_PRECEDENTS = [
     # === COMIC RELIEF YOUTH ADVISORY COUNCIL - MEMBER STIPENDS ===
     {
@@ -34,11 +42,14 @@ VERIFIED_ADVOCACY_PRECEDENTS = [
         'advocacy_type': 'youth_organizing',
         'award_type': 'stipends',
         'route_status': 'closed',  # 2024 cohort closed
+        'call_status': '2024 cohort closed; check for future YAC recruitment',
         'route_last_checked': '2026-12-12',
+        'historical_precedent': True,
         'what_established': 'Comic Relief US pays stipends to Youth Advisory Council members for their advisory participation and youth voice in grantmaking decisions',
         'source_url': 'https://www.comicrelief.org/about-us/youth-advisory-council',
         'applicant_requirements': 'Individual youth (application to YAC membership)',
         'eligible_costs': 'Youth participation stipends',
+        'applicant_fit_check': 'Individual youth application, not organizational',
         'notes': 'Direct stipend support for youth advisors. Separate from organizational grants made by Juntanza Fund. Precedent for paying young advocates.',
         'next_action_if_match': 'Check Comic Relief US Youth Advisory Council recruitment cycles',
         'activity_fit': 0.0,
@@ -63,11 +74,14 @@ VERIFIED_ADVOCACY_PRECEDENTS = [
         'advocacy_type': 'youth_organizing',
         'award_type': 'project',
         'route_status': 'closed',  # 2021 cohort (5 grantees)
+        'call_status': '2021 cohort closed; monitor for future Juntanza cycles',
         'route_last_checked': '2026-12-12',
+        'historical_precedent': True,
         'what_established': 'Juntanza Fund awarded Fundación Maleua in Colombia to support youth mental health promoters and community organizing',
         'source_url': 'https://www.comicrelief.org/press/comic-relief-us-youth-advisory-council-launches-juntanza-fund-to-provide-grants-to-youth-led-programs-and-changemakers-igniting-global-social-change',
         'applicant_requirements': 'Youth-led organizations, grassroots groups',
         'eligible_costs': 'Youth organizing activities, programme costs (verify if stipends included)',
+        'applicant_fit_check': 'Youth-led organization required',
         'notes': 'Named grantee from 2021 Juntanza Fund cohort (5 total: Fundación Maleua/Colombia, Arable/Kenya, Diversify Our Narrative/US, Hawa Feminist Fund/Somalia, Pepy/Cambodia). Mental health + youth organizing precedent.',
         'next_action_if_match': 'Research Comic Relief US for upcoming Juntanza Fund cycles or similar youth-led grant programmes',
         'activity_fit': 0.0,
@@ -92,11 +106,14 @@ VERIFIED_ADVOCACY_PRECEDENTS = [
         'advocacy_type': 'programme_context',
         'award_type': 'programme',
         'route_status': 'closed',
+        'call_status': 'Programme ended 2024',
         'route_last_checked': '2026-12-12',
+        'historical_precedent': True,
         'what_established': 'Comic Relief funded £5M programme (2019-2024) for mental health services across UK and 5 lower-middle income countries - programme priorities, not grantee-level activity detail',
         'source_url': 'https://www.comicrelief.com/news/bridging-the-gaps-our-journey-funding-mental-health-services-for-children-and-young-people-blog/',
         'applicant_requirements': 'Not applicable - closed programme',
         'eligible_costs': 'Programme priorities: service delivery, coalition coordination, capacity building (grantee-level costs not detailed)',
+        'applicant_fit_check': 'Programme context only - cannot assess applicant fit',
         'notes': 'PROGRAMME CONTEXT ONLY. Source describes programme themes, not what individual grantees did or were funded for. Useful for Comic Relief funding model but do NOT count as direct precedent for campaign activities unless grantee-level source found.',
         'next_action_if_match': 'Review Comic Relief current open programmes for mental health or youth organizing; seek grantee-level documentation if claiming activity match',
         'activity_fit': 0.0,
@@ -121,11 +138,14 @@ VERIFIED_ADVOCACY_PRECEDENTS = [
         'advocacy_type': 'organizational_support',
         'award_type': 'unrestricted_organizational',
         'route_status': 'closed',  # First cohort selected 2025
+        'call_status': 'First cohort closed; second cohort not announced',
         'route_last_checked': '2026-12-12',
+        'historical_precedent': True,
         'what_established': 'ICONIQ Co-Lab awarded Grassroot Soccer unrestricted 5-year funding (one of 25 organizations selected from $112M collaborative fund)',
         'source_url': 'https://grassrootsoccer.org/articles/grassroot-soccer-receives-largest-grant-in-organizational-history-through-the-iconiq-impact-youth-mental-wellbeing-co-lab/',
         'applicant_requirements': 'Established organizations with track record (25 selected for first cohort via nomination)',
         'eligible_costs': 'Unrestricted organizational support',
+        'applicant_fit_check': 'First cohort was nomination-based; established organizations with track record',
         'notes': 'Major unrestricted organizational grant. First cohort closed (selected via nomination). Watch for second cohort announcement. Useful precedent for organizational strengthening but NOT for specific campaign activities.',
         'next_action_if_match': 'Monitor ICONIQ Impact for second Co-Lab cohort announcement or application process changes',
         'activity_fit': 0.0,
@@ -133,34 +153,102 @@ VERIFIED_ADVOCACY_PRECEDENTS = [
         'geographic_relevance': 'regional'
     },
     
-    # === DISABILITY RIGHTS FUND - ASIA-PACIFIC DISABILITY RIGHTS ORGANIZING ===
+    # === DRF/DRAF NAMED AWARDS - ASIA-PACIFIC ===
+    # Individual named awards traced from DRF grants directory and annual reports
+    # Historical awards: 2026 grant round CLOSED per official grantseekers page
+    
     {
-        'funder': 'Disability Rights Fund / Disability Rights Advocacy Fund',
-        'programme': 'DRF/DRAF Core Grantmaking',
-        'grantee': '185+ organizations of persons with disabilities (Indonesia, since 2010)',
+        'funder': 'Disability Rights Fund',
+        'programme': 'DRF Core Grantmaking',
+        'grantee': 'PUSPADI Bali (Indonesia)',
         'year': 2025,
-        'amount': 6_500_000,  # Total mobilized to Indonesia 2010-2023
+        'amount': 25_000,
         'currency': 'USD',
-        'geography': ['Indonesia', 'Asia-Pacific'],
-        'grantee_location': 'Indonesia',
+        'geography': ['Indonesia', 'Bali'],
+        'grantee_location': 'Bali, Indonesia',
         'implementation_countries': ['Indonesia'],
-        'populations': ['persons with disabilities', 'persons with psychosocial disabilities', 'disability rights organizers'],
-        'topics': ['disability rights', 'inclusive policy', 'access to justice', 'deinstitutionalization', 'intersectional advocacy'],
-        'activities_supported': ['policy advocacy', 'coalition coordination', 'inclusive disaster risk reduction', 'anti-gender-based-violence advocacy', 'climate justice advocacy'],
+        'populations': ['persons with disabilities'],
+        'topics': ['disability rights', 'disability data', 'coordinated advocacy'],
+        'activities_supported': ['disability data collection', 'data analysis', 'coordinated advocacy'],
         'advocacy_type': 'disability_rights_organizing',
-        'award_type': 'flexible_grants',
-        'route_status': 'open',  # 2025 call included Pacific Islands, South/Southeast Asia
+        'award_type': 'project',
+        'route_status': 'closed',  # 2026 grant round closed per grantseekers page
+        'call_status': '2026 round closed; check back 2027',
         'route_last_checked': '2026-12-12',
-        'what_established': 'DRF/DRAF funded 185+ Indonesian disability-led organizations (OPDs) since 2010 for inclusive policy advocacy, justice access, disaster response, and intersectional organizing. 2025 call opened to Pacific Islands and South/Southeast Asia.',
-        'source_url': 'https://www.disabilityrightsfund.org/2023/10/23/from-grassroots-activism-to-national-wins-indonesias-journey-of-inclusion/',
-        'applicant_requirements': 'Organizations of persons with disabilities (OPDs), grassroots to national level, disability-led',
-        'eligible_costs': 'Policy advocacy, coalition work, documentation, capacity strengthening (most grants under $50K, 12-month support)',
-        'notes': 'DRF/DRAF supports disability-led organizing including psychosocial disability rights (mental health advocacy from rights perspective). 2025 geographic expansion: opened call to South/Southeast Asia and Pacific Islands. Grants typically under $50K for 12 months. Funds coalition coordination, policy advocacy, intersectional organizing.',
-        'next_action_if_match': 'Check DRF/DRAF current grant cycles at disabilityrightsfund.org/grantseekers/; verify eligibility for OPDs or coalitions with disability-led membership',
+        'historical_precedent': True,
+        'what_established': 'DRF awarded PUSPADI Bali $25,000 (2025) for disability data collection and analysis to support coordinated advocacy',
+        'source_url': 'https://www.disabilityrightsfund.org/grants-directory/',
+        'applicant_requirements': 'Organizations of persons with disabilities (OPDs), disability-led, must be in eligible geography',
+        'eligible_costs': 'Advocacy, documentation, coalition coordination, capacity building (grants typically under $50K)',
+        'applicant_fit_check': 'OPD status required; majority staff/board/volunteers must be persons with disabilities or family members',
+        'notes': 'Named award from DRF grants directory. PUSPADI Bali received funding for disability data work supporting coordinated advocacy. 2026 grant round CLOSED per official grantseekers page - decisions made Dec 2026, projects start Jan 2027. Check disabilityrightsfund.org in 2027 for next round.',
+        'next_action_if_match': 'Subscribe to DRF newsletter for 2027 grant round announcement at disabilityrightsfund.org/grantseekers/',
         'activity_fit': 0.0,
         'evidence_strength': 'strong',
         'geographic_relevance': 'in_country'
-    }
+    },
+    
+    {
+        'funder': 'Disability Rights Fund',
+        'programme': 'DRF National Coalition Grants',
+        'grantee': 'KOSHISH (Nepal)',
+        'year': 2021,
+        'amount': None,  # Amount not disclosed in annual report
+        'currency': 'USD',
+        'geography': ['Nepal', 'South Asia'],
+        'grantee_location': 'Nepal',
+        'implementation_countries': ['Nepal'],
+        'populations': ['persons with psychosocial disabilities', 'mental health advocates'],
+        'topics': ['psychosocial disability rights', 'mental health', 'disability rights'],
+        'activities_supported': ['national coalition work'],  # Only coalition relationship established from source
+        'advocacy_type': 'disability_rights_organizing',
+        'award_type': 'coalition_grant',
+        'route_status': 'closed',  # 2026 grant round closed per grantseekers page
+        'call_status': '2026 round closed; check back 2027',
+        'route_last_checked': '2026-12-12',
+        'historical_precedent': True,
+        'what_established': 'DRF funded KOSHISH as National Coalition grantee (2021 annual report). KOSHISH is Nepal-based psychosocial disability organization founded 2008.',
+        'source_url': 'https://www.disabilityrightsfund.org/wp-content/uploads/2024/07/DRF-DRAF-AR2022-032922.pdf',
+        'applicant_requirements': 'Organizations of persons with disabilities (OPDs), national coalitions',
+        'eligible_costs': 'Coalition coordination, advocacy (verify specific eligible costs in next call)',
+        'applicant_fit_check': 'OPD status required; KOSHISH precedent shows psychosocial disability organizations are eligible',
+        'notes': 'Named as National Coalition grantee in 2021 annual report (page 13). KOSHISH founded 2008, led by persons with lived experience of mental health issues, works on psychosocial disability rights. Specific project activities not detailed in source - only coalition funding relationship established. 2026 grant round CLOSED.',
+        'next_action_if_match': 'Subscribe to DRF newsletter for 2027 round; note KOSHISH precedent shows psychosocial disability orgs eligible',
+        'activity_fit': 0.0,
+        'evidence_strength': 'moderate',  # Funding relationship confirmed, specific activities not detailed
+        'geographic_relevance': 'in_country'
+    },
+    
+    {
+        'funder': 'Disability Rights Fund',
+        'programme': 'DRF Core Grantmaking',
+        'grantee': 'Fiji Disabled Peoples Federation (Fiji)',
+        'year': 2020,
+        'amount': None,  # Amount not disclosed
+        'currency': 'USD',
+        'geography': ['Fiji', 'Pacific Islands'],
+        'grantee_location': 'Fiji',
+        'implementation_countries': ['Fiji'],
+        'populations': ['persons with disabilities'],
+        'topics': ['disability rights', 'COVID-19 impact', 'pandemic response'],
+        'activities_supported': ['survey/documentation', 'COVID-19 impact assessment'],
+        'advocacy_type': 'disability_rights_organizing',
+        'award_type': 'project',
+        'route_status': 'closed',  # 2026 grant round closed per grantseekers page
+        'call_status': '2026 round closed; check back 2027',
+        'route_last_checked': '2026-12-12',
+        'historical_precedent': True,
+        'what_established': 'DRF funded Fiji Disabled Peoples Federation in 2020 to survey persons with disabilities about COVID-19 pandemic impacts',
+        'source_url': 'https://www.disabilityrightsfund.org/wp-content/uploads/ETR-English-FijiCovid19-V2-29.11.23-1.pdf',
+        'applicant_requirements': 'Organizations of persons with disabilities (OPDs)',
+        'eligible_costs': 'Documentation, advocacy, survey work',
+        'applicant_fit_check': 'OPD status required; Pacific Islands organizations eligible',
+        'notes': 'DRF funded Fiji DPF (2020) for COVID-19 impact survey among persons with disabilities. Pacific Islands precedent. 2026 grant round CLOSED - DRF expanded to Pacific Islands in 2025 call, but that round is now closed. Next call expected 2027.',
+        'next_action_if_match': 'Subscribe to DRF newsletter for 2027 round; note Pacific Islands now in eligible geography',
+        'activity_fit': 0.0,
+        'evidence_strength': 'strong',
+        'geographic_relevance': 'regional'
+    },
 ]
 
 

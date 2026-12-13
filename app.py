@@ -223,7 +223,7 @@ elif page == 'Find advocacy funders':
     st.caption('Match your advocacy campaign to verified funding precedents. Focus on activities and costs, not just topics.')
     
     # Coverage warning
-    st.warning('⚠️ **MVP Coverage**: This initial build includes 5 verified precedents. Geographic coverage is limited. See documentation for expansion roadmap.')
+    st.warning('⚠️ **MVP Coverage**: This build includes 7 verified precedents (3 DRF named awards added). 2026 DRF grant round CLOSED. Geographic coverage limited. See documentation for expansion roadmap.')
     
     from advocacy_finder import (
         find_advocacy_prospects,
