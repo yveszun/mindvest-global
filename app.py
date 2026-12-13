@@ -223,13 +223,14 @@ elif page == 'Find advocacy funders':
     st.caption('Match your advocacy campaign to verified funding precedents. Focus on activities and costs, not just topics.')
     
     # Coverage warning
-    st.warning('⚠️ **MVP Coverage**: This build includes 7 verified precedents (3 DRF named awards added). 2026 DRF grant round CLOSED. Geographic coverage limited. See documentation for expansion roadmap.')
+    st.info('✓ REAL DATA: 15 verified precedents from official sources (DRF, DRAF, GBV Platform, EMpower, Robert Carr, Comic Relief, ICONIQ). All routes verified December 2026. 3 current open routes documented.')
     
     from advocacy_finder import (
         find_advocacy_prospects,
         format_donor_brief,
         EXAMPLE_BRIEFS,
-        VERIFIED_ADVOCACY_PRECEDENTS
+        VERIFIED_ADVOCACY_PRECEDENTS,
+        CURRENT_OPEN_ROUTES
     )
     
     # Input section
@@ -270,32 +271,37 @@ elif page == 'Find advocacy funders':
             implementation_countries = [c.strip() for c in impl_countries_input.split(',')]
     
     # Example buttons
-    st.write('**Try an example:**')
+    st.write('**Try a real retrospective case:**')
     ex_col1, ex_col2, ex_col3 = st.columns(3)
     
     with ex_col1:
-        if st.button('Philippines youth advocacy', use_container_width=True):
-            example = EXAMPLE_BRIEFS['philippines_youth_advocacy']
+        if st.button('Indonesian MHA (DRAF 2022)', use_container_width=True):
+            example = EXAMPLE_BRIEFS['indonesia_imha_deinstitutionalization']
             st.session_state['example_brief'] = example['brief']
             st.session_state['example_country'] = example['applicant_country']
             st.session_state['example_type'] = example['applicant_type']
+            st.session_state['example_known_funder'] = example.get('known_funder')
+            st.session_state['current_example'] = 'indonesia_imha_deinstitutionalization'
             st.rerun()
     
     with ex_col2:
-        if st.button('Nepal psychosocial rights', use_container_width=True):
-            example = EXAMPLE_BRIEFS['nepal_psychosocial_rights']
+        if st.button('FundLife TFGBV (GBV Platform 2025)', use_container_width=True):
+            example = EXAMPLE_BRIEFS['philippines_fundlife_tfgbv']
             st.session_state['example_brief'] = example['brief']
             st.session_state['example_country'] = example['applicant_country']
             st.session_state['example_type'] = example['applicant_type']
+            st.session_state['example_known_funder'] = example.get('known_funder')
+            st.session_state['current_example'] = 'philippines_fundlife_tfgbv'
             st.rerun()
     
     with ex_col3:
-        if st.button('Multi-country coalition', use_container_width=True):
-            example = EXAMPLE_BRIEFS['multi_country_coalition']
+        if st.button('APTN Trans Youth (Robert Carr 2024)', use_container_width=True):
+            example = EXAMPLE_BRIEFS['regional_aptn_trans_youth']
             st.session_state['example_brief'] = example['brief']
             st.session_state['example_country'] = example['applicant_country']
-            st.session_state['example_countries'] = ', '.join(example['implementation_countries'])
             st.session_state['example_type'] = example['applicant_type']
+            st.session_state['example_known_funder'] = example.get('known_funder')
+            st.session_state['current_example'] = 'regional_aptn_trans_youth'
             st.rerun()
     
     # Apply example if set
@@ -305,6 +311,7 @@ elif page == 'Find advocacy funders':
         applicant_country = st.session_state.pop('example_country')
     if 'example_type' in st.session_state:
         applicant_type = st.session_state.pop('example_type')
+    known_funder = st.session_state.pop('example_known_funder', None)
     
     # View database
     with st.expander('View verified precedents database'):
@@ -377,33 +384,86 @@ elif page == 'Find advocacy funders':
                             prec = match['precedent']
                             
                             with st.container():
+                                # Header with funder and route status
                                 col_a, col_b = st.columns([3, 1])
                                 
                                 with col_a:
                                     st.markdown(f"**{prec['funder']}** — {prec['programme']}")
-                                    st.caption(f"{prec['grantee']} ({prec['year']})")
                                 
                                 with col_b:
                                     # Route status badge
-                                    if prec['route_status'] == 'open':
-                                        st.success('✓ Open')
-                                    elif prec['route_status'] == 'research_needed':
-                                        st.warning('Research needed')
-                                    else:
-                                        st.error('Closed')
+                                    if prec['route_status'] == 'closed':
+                                        st.error('Historical')
+                                    elif prec['route_status'] == 'open':
+                                        st.success('✓ OPEN')
+                                    elif prec['route_status'] == 'rolling':
+                                        st.info('Rolling')
                                 
-                                st.write(f"**Activities:** {', '.join(prec['activities_supported'])}")
-                                st.write(f"**Match:** {match['explanation']}")
-                                st.write(f"**Next action:** {prec['next_action_if_match']}")
+                                # Named award or grantee
+                                st.write(f"**Named {prec['evidence_type'].replace('_', ' ')}:** {prec['grantee']} ({prec['year']})")
+                                
+                                # Amount if available
+                                if prec['amount']:
+                                    st.write(f"**Amount:** {prec['currency']} {prec['amount']:,}")
+                                else:
+                                    st.write(f"**Amount:** Not publicly disclosed")
+                                
+                                # What source establishes
+                                st.write(f"**What source establishes:** {prec['what_established']}")
+                                
+                                # Supported activities
+                                if prec['activities_supported']:
+                                    st.write(f"**Activities documented:** {', '.join(prec['activities_supported'])}")
+                                else:
+                                    st.write(f"**Activities documented:** Not detailed in source (grantee relationship only)")
+                                
+                                # Match explanation
+                                st.write(f"**Match to your campaign:** {match['explanation']}")
+                                
+                                # Application status
+                                st.write(f"**Application status:** {prec['call_status']}")
+                                
+                                # Applicant fit
+                                st.write(f"**Applicant fit:** {prec['applicant_fit_check']}")
+                                
+                                # Next action - conditional on route status and open routes
+                                if prec['route_status'] == 'closed':
+                                    # Check if there's an open route from same funder
+                                    open_route = next(
+                                        (r for r in CURRENT_OPEN_ROUTES 
+                                         if r['funder'] == prec['funder'] and r['route_status'] == 'open'),
+                                        None
+                                    )
+                                    
+                                    if open_route:
+                                        st.success(f"**🎯 Open call available:** {open_route['programme']}")
+                                        st.info(f"**Deadline:** {open_route['deadline_human']} | **Amount:** {open_route['amount_range']}")
+                                        st.write(f"**Next action:** {open_route['next_action']}")
+                                        st.caption(f"Note: This precedent is from {prec['programme']} (closed). Current opportunity is {open_route['programme']}.")
+                                    else:
+                                        st.write(f"**Next action:** {prec['next_action_if_match']}")
+                                elif prec['route_status'] == 'open':
+                                    st.success(f"**🎯 Pursue now:** {prec['next_action_if_match']}")
+                                elif prec['route_status'] == 'rolling':
+                                    # Check if UAF for conditional language
+                                    if 'Urgent Action Fund' in prec['funder'] or 'UAF' in prec['funder']:
+                                        st.info(f"**Conditional route:** UAF A&P rapid response (up to $5K, 72hr decision). Condition: Urgent/emergency advocacy need by feminist/trans human rights defenders.")
+                                    else:
+                                        st.info(f"**Next action:** {prec['next_action_if_match']}")
+                                else:
+                                    st.write(f"**Next action:** {prec['next_action_if_match']}")
+                                
+                                # Source link
+                                st.markdown(f"**Source:** [View documentation]({prec['source_url']})")
                                 
                                 # Prepare brief button
-                                if st.button(f"Prepare donor brief", key=f"brief_{idx}_{m_idx}"):
+                                if st.button(f"Generate donor brief", key=f"brief_{idx}_{m_idx}"):
                                     donor_brief_text = format_donor_brief(match, need, brief)
                                     st.session_state[f'donor_brief_{idx}_{m_idx}'] = donor_brief_text
                                 
                                 # Show brief if generated
                                 if f'donor_brief_{idx}_{m_idx}' in st.session_state:
-                                    with st.expander('View donor brief'):
+                                    with st.expander('📄 View generated donor brief'):
                                         brief_text = st.session_state[f'donor_brief_{idx}_{m_idx}']
                                         st.text_area('', brief_text, height=400, key=f'brief_text_{idx}_{m_idx}')
                                         st.download_button(
@@ -413,7 +473,6 @@ elif page == 'Find advocacy funders':
                                             key=f'download_{idx}_{m_idx}'
                                         )
                                 
-                                st.markdown(f"[View source]({prec['source_url']})")
                                 st.divider()
                     else:
                         st.warning('No direct support precedents found')
@@ -425,6 +484,7 @@ elif page == 'Find advocacy funders':
                             for m_idx, match in enumerate(related, 1):
                                 prec = match['precedent']
                                 st.write(f"**{m_idx}. {prec['funder']}** — {prec['grantee']} ({prec['year']})")
+                                st.write(f"   Evidence: {prec['evidence_type'].replace('_', ' ')}")
                                 st.write(f"   {match['explanation']}")
                                 st.write(f"   [Source]({prec['source_url']})")
                                 st.write("")
@@ -434,6 +494,145 @@ elif page == 'Find advocacy funders':
                     st.write("- Expand search to adjacent sectors and activities")
                     st.write("- Contact regional networks for referrals")
                     st.write("- Consider partnership with organizations that have funder relationships")
+                
+                st.divider()
+            
+            # Independent Discovery Comparison (for retrospective test cases)
+            if known_funder:
+                st.subheader('🔍 Independent Discovery Analysis')
+                st.caption(f'Retrospective test case: Excluding known funder "{known_funder}" to discover independent leads')
+                
+                # Filter out known funder and related records
+                filtered_precedents = []
+                for p in VERIFIED_ADVOCACY_PRECEDENTS:
+                    # Exclude known funder
+                    if known_funder in p['funder']:
+                        continue
+                    # Exclude related records from same programme  
+                    if 'known_programme' in EXAMPLE_BRIEFS.get(st.session_state.get('current_example', ''), {}) and \
+                       EXAMPLE_BRIEFS[st.session_state.get('current_example', '')]['known_programme'] in p['programme']:
+                        continue
+                    filtered_precedents.append(p)
+                
+                st.info(f"Testing against {len(filtered_precedents)} remaining precedents (excluded {len(VERIFIED_ADVOCACY_PRECEDENTS) - len(filtered_precedents)} known/related records)")
+                
+                # Run topic-only baseline (simulate by extracting topics from brief)
+                brief_lower = brief.lower()
+                topic_keywords = []
+                for word in ['mental health', 'disability', 'rights', 'youth', 'trans', 'gender', 'violence', 'advocacy']:
+                    if word in brief_lower:
+                        topic_keywords.append(word)
+                
+                # Collect unique leads
+                topic_leads = {}  # funder -> (precedent, score, reason)
+                activity_leads = {}  # funder -> (precedent, score, reason, activity_match)
+                
+                for prec in filtered_precedents:
+                    # Topic baseline - match on topics only
+                    topic_score = 0
+                    topic_reasons = []
+                    for keyword in topic_keywords:
+                        for topic in prec.get('topics', []):
+                            if keyword in topic.lower():
+                                topic_score += 0.1
+                                topic_reasons.append(f"topic: {topic}")
+                                break
+                    
+                    # Geographic bonus
+                    if applicant_country in prec.get('implementation_countries', []):
+                        topic_score += 0.3
+                        topic_reasons.append(f"{applicant_country} precedent")
+                    elif any('Asia' in g or 'Regional' in g for g in prec.get('geography', [])):
+                        topic_score += 0.15
+                        topic_reasons.append("regional Asia-Pacific")
+                    
+                    if topic_score > 0.15:  # Threshold
+                        funder_key = prec['funder']
+                        if funder_key not in topic_leads or topic_score > topic_leads[funder_key][1]:
+                            topic_leads[funder_key] = (prec, topic_score, '; '.join(topic_reasons[:2]))
+                
+                # Activity matching - use actual matcher results
+                import advocacy_finder
+                original_precedents = advocacy_finder.VERIFIED_ADVOCACY_PRECEDENTS
+                advocacy_finder.VERIFIED_ADVOCACY_PRECEDENTS = filtered_precedents
+                
+                try:
+                    discovery_results = find_advocacy_prospects(
+                        brief,
+                        applicant_country,
+                        implementation_countries,
+                        applicant_type
+                    )
+                    
+                    for result in discovery_results['needs']:
+                        for match in result['matches']:
+                            prec = match['precedent']
+                            funder_key = prec['funder']
+                            if funder_key not in activity_leads or match['score'] > activity_leads[funder_key][1]:
+                                activity_match = match['classification'] == 'direct_support'
+                                activity_leads[funder_key] = (prec, match['score'], match['explanation'], activity_match)
+                
+                finally:
+                    advocacy_finder.VERIFIED_ADVOCACY_PRECEDENTS = original_precedents
+                
+                # Display comparison side by side
+                st.markdown("### Discovery Comparison")
+                
+                col_baseline, col_activity = st.columns(2)
+                
+                with col_baseline:
+                    st.markdown("**Topic + Geography Baseline**")
+                    st.caption(f"{len(topic_leads)} unique leads")
+                    
+                    for idx, (funder, (prec, score, reason)) in enumerate(sorted(topic_leads.items(), key=lambda x: x[1][1], reverse=True)[:5], 1):
+                        with st.container():
+                            st.write(f"**{idx}. {funder}**")
+                            st.caption(f"Score: {score:.2f}")
+                            st.write(f"Match: {reason}")
+                            st.write(f"Route: {prec['route_status']}")
+                            st.caption(f"[Source]({prec['source_url']})")
+                            st.write("")
+                
+                with col_activity:
+                    st.markdown("**Activity Matching**")
+                    st.caption(f"{len(activity_leads)} unique leads")
+                    
+                    # Identify what activity matcher surfaced that baseline missed
+                    activity_only = set(activity_leads.keys()) - set(topic_leads.keys())
+                    
+                    for idx, (funder, (prec, score, reason, is_activity_match)) in enumerate(sorted(activity_leads.items(), key=lambda x: x[1][1], reverse=True)[:5], 1):
+                        with st.container():
+                            if funder in activity_only:
+                                st.write(f"**{idx}. {funder}** ⭐ *Activity-only*")
+                            else:
+                                st.write(f"**{idx}. {funder}**")
+                            st.caption(f"Score: {score:.2f}")
+                            st.write(f"Match: {reason}")
+                            if is_activity_match:
+                                st.success("✓ Direct activity support")
+                            st.write(f"Route: {prec['route_status']}")
+                            st.caption(f"[Source]({prec['source_url']})")
+                            st.write("")
+                
+                # Analysis
+                st.markdown("### What Activity Matching Added")
+                
+                if activity_only:
+                    st.success(f"✓ Found {len(activity_only)} leads baseline missed:")
+                    for funder in list(activity_only)[:3]:
+                        prec, score, reason, is_activity = activity_leads[funder]
+                        st.write(f"- **{funder}**: {reason}")
+                else:
+                    st.info("Both methods found the same funders")
+                
+                # Check if ranking changed
+                topic_top3 = list(sorted(topic_leads.items(), key=lambda x: x[1][1], reverse=True)[:3])
+                activity_top3 = list(sorted(activity_leads.items(), key=lambda x: x[1][1], reverse=True)[:3])
+                
+                if [f for f, _ in topic_top3] != [f for f, _ in activity_top3]:
+                    st.info("📊 Ranking changed between methods")
+                    st.write("Topic baseline top 3:", [f for f, _ in topic_top3])
+                    st.write("Activity matching top 3:", [f for f, _ in activity_top3])
                 
                 st.divider()
             
@@ -470,8 +669,8 @@ elif page == 'Find advocacy funders':
                 st.caption('Routes closed or low priority')
             
             st.divider()
-            st.caption('**Methodology:** Activity-based matching prioritizes what the campaign does (stipends, coordination, mobilization) over general topics. Geographic relevance considers in-country, regional, and cross-country precedents separately.')
-            st.caption('**Limitations:** MVP coverage includes 4 verified precedents. Many Asia-Pacific advocacy funders are not yet included. Absence of a match reflects current database coverage, not funding availability.')
+            st.caption('**Methodology:** Activity-based matching prioritizes what the campaign does (stipends, coordination, mobilization, policy reform) over general topics. Geographic relevance considers in-country, regional, and cross-country precedents separately.')
+            st.caption('**Coverage:** 15 verified precedents from 8 funders (DRF, DRAF, GBV Platform, EMpower, Robert Carr, Comic Relief, ICONIQ). All routes verified December 2026. See documentation for expansion roadmap.')
 
 elif page == 'Verified Evidence':
     st.header('Verified public financing evidence')
